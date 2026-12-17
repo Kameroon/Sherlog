@@ -108,8 +108,41 @@ describe('FolderSource availability', () => {
     show({ chooses: handleOf('logs', []) });
 
     // Assert
-    expect(screen.getByRole('button', { name: 'Choisir un dossier' })).toBeInTheDocument();
-    expect(screen.getByText(/lu dans ce navigateur/)).toBeInTheDocument();
+    expect(screen.getByText('Lecture seule, un seul niveau. Chrome et Edge.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choisir un dossier' })).toHaveAccessibleDescription(/lu dans ce navigateur, en lecture seule : rien n’est envoyé, rien n’est modifié/);
+  });
+});
+
+describe('FolderSource with a place for its list', () => {
+  it('should draw the list of the files in the place it was given and not next to its button', async () => {
+    // Arrange
+    const place = document.createElement('div');
+    document.body.append(place);
+    const picker: DirectoryPicker = () => Promise.resolve(handleOf('logs', [{ name: 'new.log', modified: 9000 }]));
+    const { container } = render(<FolderSource scope={scope} picker={picker} store={memoryStore().store} onFile={() => undefined} panel={place} />);
+
+    // Act
+    choose();
+
+    // Assert
+    await within(place).findByRole('list', { name: 'Fichiers du dossier' });
+    expect(container.querySelector('.folder-listing')).toBeNull();
+    place.remove();
+  });
+
+  it('should draw nothing of the list while the place is not there yet', async () => {
+    // Arrange
+    const picker: DirectoryPicker = () => Promise.resolve(handleOf('logs', [{ name: 'new.log', modified: 9000 }]));
+    render(<FolderSource scope={scope} picker={picker} store={memoryStore().store} onFile={() => undefined} panel={null} />);
+
+    // Act
+    choose();
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Choisir un dossier' })).toBeEnabled();
+    });
+    expect(screen.queryByRole('list', { name: 'Fichiers du dossier' })).not.toBeInTheDocument();
   });
 });
 

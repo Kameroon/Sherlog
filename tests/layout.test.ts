@@ -50,3 +50,47 @@ describe('layout of the results', () => {
     expect(declarationsOf('.results-layout')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)\s*;/);
   });
 });
+
+describe('layout of the first screen', () => {
+  it('should put the four tiles side by side on a wide window', () => {
+    // Act
+    const declarations = declarationsOf('.source-picker');
+
+    // Assert
+    expect(declarations).toMatch(/grid-template-columns:\s*minmax\(0, 1\.25fr\) repeat\(3, minmax\(0, 1fr\)\)/);
+  });
+
+  it('should really hide the block under the tiles that is closed, whatever the display its layout gives it', () => {
+    // Act
+    const declarations = declarationsOf('.source-panel[hidden]');
+
+    // Assert
+    expect(declarations).toMatch(/display:\s*none/);
+  });
+
+  it('should open what needs room across the width of the four tiles', () => {
+    // Assert
+    expect(declarationsOf('.source-panel')).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(declarationsOf('.source-folder')).toMatch(/grid-column:\s*1 \/ -1/);
+  });
+
+  it('should centre the steps between the logo and the identity in the top bar', () => {
+    // Act
+    const declarations = declarationsOf('.topbar');
+
+    // Assert
+    expect(declarations).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+  });
+});
+
+describe('tooltips at the right edge of the window', () => {
+  it('should open to the left for the controls that sit at the right edge, or the page scrolls sideways', () => {
+    // Act
+    const declarations = declarationsOf('.detected > .has-tip:last-child .tooltip');
+
+    // Assert
+    expect(declarations).toMatch(/right:\s*0/);
+    expect(declarations).toMatch(/left:\s*auto/);
+    expect(APP_CSS).toMatch(/\.detected > \.has-tip:last-child \.tooltip,\s*\.analyse-bar \.tooltip,\s*\.send-bar \.tooltip\s*\{/);
+  });
+});

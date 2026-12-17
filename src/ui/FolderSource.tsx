@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { StorageScope } from '../auth/storageScope';
 import { MAX_FOLDER_FILES, directoryPickerOf, listFolder, pickFolder, readPermission } from '../sources/folder';
 import type { DirectoryPicker, FolderHandle, FolderListing } from '../sources/folder';
 import { createFolderStore } from '../store/folderStore';
 import type { FolderStore } from '../store/folderStore';
 import { countOf, formatCount, formatSize } from './format';
+import { Tip } from './Tip';
 
 /** What the folder source reaches for outside the page; replaced by the tests. */
 export interface FolderDependencies {
@@ -18,6 +20,11 @@ interface FolderSourceProps extends Partial<FolderDependencies> {
   scope: StorageScope | null;
   /** Gives the file the user chose: from there it is a file like any other (read, prepared, analysed on a click). */
   onFile: (file: File) => void;
+  /**
+   * Where the list of the files is drawn, when it is not in the tile: under the tiles, across their width. `null` while
+   * that place is not there yet, nothing is drawn then; absent, the list follows the buttons.
+   */
+  panel?: HTMLElement | null;
 }
 
 type View =
@@ -35,8 +42,9 @@ const failureOf = (error: unknown): string => (error instanceof DOMException && 
  * Reads the log from a folder of the user's computer (Chrome and Edge). The folder is asked for to read only; its files
  * are listed, one level deep, and the user chooses one: nothing is read before that, and nothing is analysed or sent.
  * The folder is kept, for this identity, to be listed again in one click (the browser asks to allow it again in each session).
+ * The tile holds the buttons and the short notes; the list of the files, which needs room, goes to `panel`.
  */
-export function FolderSource({ scope, onFile, picker: givenPicker, store: givenStore }: FolderSourceProps) {
+export function FolderSource({ scope, onFile, panel, picker: givenPicker, store: givenStore }: FolderSourceProps) {
   const picker = useMemo(() => (givenPicker === undefined ? directoryPickerOf(window) : givenPicker), [givenPicker]);
   const store = useMemo(() => givenStore ?? createFolderStore(), [givenStore]);
   const [view, setView] = useState<View>({ status: 'idle' });
@@ -128,19 +136,23 @@ export function FolderSource({ scope, onFile, picker: givenPicker, store: givenS
   }
 
   const busy = view.status === 'listing';
-  return (
+  const tile = (
     <div className="folder-source">
+      <p className="hint">Lecture seule, un seul niveau. Chrome et Edge.</p>
       <div className="actions">
         {remembered !== null && (
-          <button type="button" className="button-primary" disabled={busy} onClick={() => void listAgain()}>
+          <button type="button" className="button-secondary" disabled={busy} onClick={() => void listAgain()}>
             Relire ce dossier
           </button>
         )}
-        <button type="button" className={remembered === null ? 'button-primary' : 'button-secondary'} disabled={busy} onClick={() => void choose()}>
-          Choisir un dossier
-        </button>
+        <Tip text="Ouvre le sélecteur de dossier. Le dossier est lu dans ce navigateur, en lecture seule : rien n’est envoyé, rien n’est modifié. Vous choisissez ensuite un fichier.">
+          {(describedBy) => (
+            <button type="button" className="button-secondary" aria-describedby={describedBy} disabled={busy} onClick={() => void choose()}>
+              Choisir un dossier
+            </button>
+          )}
+        </Tip>
       </div>
-      <p className="hint">Le dossier est lu dans ce navigateur, en lecture seule : rien n’est envoyé, rien n’est modifié. Vous choisissez ensuite un fichier.</p>
       {remembered !== null && (
         <p className="small-note">
           Dossier retenu : {remembered.name}.{' '}
@@ -155,7 +167,11 @@ export function FolderSource({ scope, onFile, picker: givenPicker, store: givenS
           {notice}
         </p>
       )}
+    </div>
+  );
 
+  const details = (
+    <>
       {view.status === 'listing' && (
         <p className="hint" role="status">
           Lecture de la liste des fichiers…
@@ -216,6 +232,13 @@ export function FolderSource({ scope, onFile, picker: givenPicker, store: givenS
           )}
         </section>
       )}
-    </div>
+    </>
+  );
+
+  return (
+    <>
+      {tile}
+      {panel === undefined ? details : panel !== null && createPortal(details, panel)}
+    </>
   );
 }
