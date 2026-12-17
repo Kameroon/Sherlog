@@ -12,7 +12,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding: 0.85rem 2rem;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 2px solid var(--color-ink);
   background: var(--color-topbar);
   backdrop-filter: blur(12px);
 }
@@ -29,9 +29,10 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 800;
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-family: var(--font-serif);
+  font-weight: 700;
 }
 
 .identity-text {
@@ -52,10 +53,10 @@
 
 .signout {
   padding: 0.5rem 1rem;
-  border: 1px solid var(--color-control-border);
+  border: 1.5px solid var(--color-ink);
   border-radius: var(--radius-control);
   color: var(--color-ink);
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   transition: background-color 0.18s, border-color 0.18s;
 }
@@ -241,7 +242,7 @@
 .button-link {
   justify-self: start;
   padding: 0.65rem 1.25rem;
-  border: 1px solid var(--color-accent);
+  border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-control);
   font: inherit;
   font-weight: 700;
@@ -257,7 +258,7 @@
 .button-secondary {
   background: transparent;
   color: var(--color-ink);
-  border-color: var(--color-control-border);
+  border-color: var(--color-ink);
 }
 
 .button-secondary:hover:not(:disabled) {
@@ -314,7 +315,7 @@ button:disabled {
 .text-area {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid var(--color-control-border);
+  border: 1.5px solid var(--color-control-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-ink);
@@ -380,20 +381,21 @@ button:disabled {
 .steps {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-2);
   margin: var(--space-3) 0 0;
-  padding: 0;
+  padding: 0 0 var(--space-1);
+  border-bottom: 1px solid var(--color-line);
   list-style: none;
   counter-reset: step;
 }
 
+/* The underline marks the current step; it is transparent on the others so that the row does not move. */
 .steps li {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.5rem 1rem 0.5rem 0.5rem;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
+  padding: 0.35rem 0.5rem 0.35rem 0.2rem;
+  border-bottom: 2px solid transparent;
   color: var(--color-muted);
   counter-increment: step;
 }
@@ -402,26 +404,28 @@ button:disabled {
   content: counter(step);
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--color-control-border);
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1.5px solid var(--color-control-border);
   border-radius: 50%;
-  font-size: 0.8125rem;
+  font-family: var(--font-serif);
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 
 .steps li.is-done {
-  color: var(--color-ok);
+  color: var(--color-ink);
 }
 
 .steps li.is-done::before {
   content: '\2713';
-  border-color: var(--color-ok);
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-bg);
 }
 
 .steps li[aria-current='step'] {
-  border-color: var(--color-accent);
-  background: var(--color-surface-raised);
+  border-bottom-color: var(--color-accent);
   color: var(--color-ink);
   font-weight: 700;
 }
@@ -432,8 +436,8 @@ button:disabled {
   color: var(--color-on-accent);
 }
 
-/* The last step is not available yet: dashed, and its note says why it cannot be reached. */
-.steps li.is-unavailable {
+/* The last step is not available yet: a dashed disc, and its note says why it cannot be reached. */
+.steps li.is-unavailable::before {
   border-style: dashed;
 }
 
@@ -559,8 +563,9 @@ button:disabled {
 
 .counter strong {
   display: block;
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  line-height: 1.15;
 }
 
 .counter span {
@@ -597,7 +602,7 @@ button:disabled {
   flex: 1;
   min-width: 9rem;
   padding: 0.6rem 0.8rem;
-  border: 1px solid var(--color-control-border);
+  border: 1.5px solid var(--color-control-border);
   border-radius: var(--radius-control);
   background: var(--color-bg);
   color: var(--color-ink);
@@ -821,7 +826,7 @@ button:disabled {
 
 .select {
   padding: 0.55rem 0.6rem;
-  border: 1px solid var(--color-control-border);
+  border: 1.5px solid var(--color-control-border);
   border-radius: var(--radius-control);
   background: var(--color-bg);
   color: var(--color-ink);
@@ -890,6 +895,15 @@ button:disabled {
 .badge-status {
   background: transparent;
   border: 1px solid var(--color-control-border);
+}
+
+.badge-severity-medium {
+  color: var(--color-warning);
+}
+
+.badge-severity-high,
+.badge-severity-critical {
+  color: var(--color-error);
 }
 
 .status-picker {
@@ -988,7 +1002,7 @@ button:disabled {
 .badge {
   flex: none;
   padding: 0.1rem 0.55rem;
-  border-radius: 999px;
+  border-radius: 0.25rem;
   background: var(--color-badge);
   color: var(--color-ink);
   font-size: 0.8125rem;
@@ -1007,6 +1021,11 @@ button:disabled {
 .error-detail h2,
 .error-detail p {
   margin: 0;
+}
+
+.error-detail h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 
 .error-meta {
@@ -1203,4 +1222,81 @@ button:disabled {
   color: var(--color-muted);
   font-size: 0.8125rem;
   white-space: nowrap;
+}
+
+/* ---- Analysis of the model ---- */
+
+.analysis {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+
+.analysis h3,
+.analysis p {
+  margin: 0;
+}
+
+/* The summary is the first thing to read: set apart as a quotation, with a rule in the accent colour. */
+.analysis-summary {
+  padding: 0.2rem 0 0.2rem var(--space-2);
+  border-left: 4px solid var(--color-accent);
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.analysis-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.analysis-block h4 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+}
+
+.analysis-block p {
+  margin: 0;
+}
+
+.analysis-block ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+/* The fixes are ordered from the most to the least probable: the order is shown as a large numeral. */
+.analysis-block ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: fix;
+}
+
+.analysis-block ol > li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  column-gap: 0.7rem;
+  counter-increment: fix;
+}
+
+.analysis-block ol > li::before {
+  content: counter(fix);
+  grid-row: 1 / span 3;
+  color: var(--color-accent);
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.analysis-block ol > li > * {
+  grid-column: 2;
 }
