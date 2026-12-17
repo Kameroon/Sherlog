@@ -154,7 +154,6 @@ html {
   border: 0;
 }
 
-.source-picker,
 .panel {
   display: grid;
   gap: var(--space-2);
@@ -172,6 +171,64 @@ html {
 .panel h2,
 .panel p {
   margin: 0;
+}
+
+/* ---- Ways to give a log: one tile each ---- */
+
+.source-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Below the width of a tablet the tiles stack: a tile holds a form, and a narrow column would squeeze it. */
+@media (max-width: 60rem) {
+  .source-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.source-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* The usual way in has the accent colour round it, so that the eye finds where to begin. */
+.source-tile.is-highlighted {
+  border-color: var(--color-accent);
+  border-width: 2px;
+}
+
+.source-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-accent);
+}
+
+.source-icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.source-title {
+  margin: var(--space-1) 0 0;
+  font-size: 1.25rem;
 }
 
 /* ---- Panels the user can fold ---- */
@@ -301,11 +358,6 @@ button:disabled {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.875rem;
-}
-
-.source-or {
-  margin: 0;
-  color: var(--color-muted);
 }
 
 .field {
@@ -458,7 +510,7 @@ button:disabled {
   display: inline-block;
 }
 
-.source-picker > .has-tip {
+.source-tile > .has-tip {
   justify-self: start;
 }
 

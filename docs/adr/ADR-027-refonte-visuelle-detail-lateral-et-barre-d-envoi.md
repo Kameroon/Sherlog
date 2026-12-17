@@ -27,3 +27,6 @@ Dans la v1 (ADR-026), la liste des erreurs, le détail de l'erreur choisie et le
 ## Vérification
 - Rendu contrôlé sous la CSP de production : thèmes clair et sombre à 1280 px (deux colonnes, barre collée), thème clair à 1024 px (détail sous la liste, barre collée).
 - Preuve par mutation des tests de mise en page : retirer le `position: sticky`, le `scroll-padding-bottom`, ou placer la barre dans le panneau fait échouer 3 tests.
+
+## Livraison 3 — sources en tuiles (2026-12-17)
+Les quatre façons de donner un journal (fichier, dossier, adresse, texte collé) sont quatre tuiles en grille deux par deux, chacune avec son icône décorative, son titre (`h2`) et ce dont la source a besoin ; la tuile « fichier », la voie habituelle, a le contour d'accent. Les séparateurs « ou » disparaissent. **Les formulaires restent dans leurs tuiles** (champ d'adresse, zone de texte collé) : pas de panneau qui se déplie au clic, donc pas de nouveau comportement. Sous 960 px (60 rem), les tuiles s'empilent. Textes et infobulles inchangés ; `tests/SourcePicker.test.tsx` garde les quatre titres, le contenu de chaque tuile, la tuile mise en avant et les icônes décoratives (prouvé par mutation : 3 échecs).
