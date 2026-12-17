@@ -9,7 +9,7 @@ Dans la v1 (ADR-026), la liste des erreurs, le détail de l'erreur choisie et le
 ## Décision
 - **Le détail est à côté de la liste** à partir de 1100 px de large (tablette en paysage). La liste et le détail ont la même hauteur (75 % de la fenêtre, 46 rem au plus) : le détail défile à l'intérieur au lieu d'allonger la page. En dessous de 1100 px, la disposition de la v1 est conservée (le détail sous la liste). La page est plus large (78 rem) pour que la liste garde l'horodatage tel qu'il est écrit dans le journal.
 - **Le détail est toujours présent**, vide (avec sa consigne) tant qu'aucune erreur n'est sélectionnée : pas de bouton « Fermer », pas de gestion du focus à l'ouverture, comportement et tests de la v1 conservés.
-- **Une barre d'envoi collée en bas de la fenêtre** (`position: sticky`) tant que les résultats sont à l'écran : nombre d'erreurs choisies, ce que fera le clic (fournisseur, modèle, « rien n'est envoyé avant »), bouton « Envoyer à l'IA », « Annuler », progression et « Analyse terminée : N sur M ». Le panneau « Envoi à l'IA » garde le reste : erreurs choisies, texte exact, masquages, réglages du fournisseur.
+- **Une barre d'envoi collée en bas de la fenêtre** (`position: sticky`) tant que les résultats sont à l'écran : nombre d'erreurs choisies, ce que fera le clic (fournisseur, modèle, « rien n'est envoyé avant »), bouton « Envoyer à l'IA », « Annuler », progression, « Analyse terminée : N sur M » et la raison d'un échec de l'analyse. Le panneau « Envoi à l'IA » garde le reste : erreurs choisies, texte exact, masquages, réglages du fournisseur.
 - **`SendPanel` rend deux éléments frères** (le panneau et la barre), dont le parent est le conteneur des résultats. Un élément collant ne colle qu'à l'intérieur de son parent : placée dans le panneau, la barre n'aurait paru qu'une fois le panneau lui-même à l'écran. La barre est une région nommée « Barre d'envoi », distincte du panneau.
 - **La page garde de la place sous ce qui défile** (`scroll-padding-bottom` sur `html`) : sans cela, l'élément qui reçoit le focus pourrait rester caché derrière la barre (WCAG 2.2, critère 2.4.11, niveau AA).
 
@@ -22,6 +22,7 @@ Dans la v1 (ADR-026), la liste des erreurs, le détail de l'erreur choisie et le
 ## Conséquences
 - Les tests qui cherchaient le bouton, les consignes et la progression dans le panneau les cherchent dans la barre (`tests/ErrorBrowser*.test.tsx`, `tests/LogWorkspaceProvider.test.tsx`). `tests/layout.test.ts` garde les règles de mise en page qui ne se voient pas en jsdom (barre collée, place sous ce qui défile, seuil des deux colonnes) ; `tests/ErrorBrowserSend.test.tsx` garde que la barre est le frère du panneau.
 - Le texte des consignes de l'ADR-026 a changé (voir sa révision).
+- **Correctif après usage réel** : un échec de l'appel au modèle (clé refusée, modèle inconnu…) n'apparaissait que dans le détail et dans le panneau, hors de vue depuis le bouton devenu collé en bas : le clic ne semblait rien faire. La barre dit désormais pourquoi (`tests/ErrorBrowserAnalysis.test.tsx`, preuve par mutation). Le test de bout en bout ne le voyait pas, car il lit le DOM et non l'écran.
 - La barre couvre le bas du détail tant que la page n'est pas défilée jusqu'à la fin : c'est le prix d'un bouton toujours à portée.
 
 ## Vérification
