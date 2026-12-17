@@ -27,7 +27,45 @@ describe('SourcePicker', () => {
     expect(tiles).toHaveLength(4);
     expect(within(tiles[0] as HTMLElement).getByText('Choisir un fichier')).toBeInTheDocument();
     expect(within(tiles[2] as HTMLElement).getByLabelText(/Adresse du fichier/)).toBeInTheDocument();
-    expect(within(tiles[3] as HTMLElement).getByLabelText('Collez ici des logs que vous avez copiés')).toBeInTheDocument();
+    expect(within(tiles[3] as HTMLElement).getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
+  });
+
+  it('should show only the four tiles until the user asks to paste text', () => {
+    // Act
+    showPicker();
+
+    // Assert
+    expect(screen.queryByLabelText('Collez ici des logs que vous avez copiés')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lire le texte collé' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('should show the paste field under the tiles, with the focus in it, when the user clicks « Coller du texte »', () => {
+    // Arrange
+    const { container } = showPicker();
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
+
+    // Assert
+    const field = screen.getByLabelText('Collez ici des logs que vous avez copiés');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.source-tile')?.contains(field)).toBe(false);
+  });
+
+  it('should keep what was pasted when the field is hidden and shown again', () => {
+    // Arrange
+    showPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
+    fireEvent.change(screen.getByLabelText('Collez ici des logs que vous avez copiés'), { target: { value: 'boom' } });
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
+
+    // Assert
+    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toHaveValue('boom');
   });
 
   it('should draw the accent colour round the file tile only', () => {
@@ -53,6 +91,7 @@ describe('SourcePicker', () => {
   it('should hand the pasted text over only when the user asks to read it', () => {
     // Arrange
     const { onText } = showPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     const field = screen.getByLabelText('Collez ici des logs que vous avez copiés');
     const read = screen.getByRole('button', { name: 'Lire le texte collé' });
     expect(read).toBeDisabled();

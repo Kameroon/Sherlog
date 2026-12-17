@@ -52,7 +52,7 @@ describe('LogWorkspace URL source', () => {
 
     // Assert
     expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
-    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
   });
 
   it('should send nothing before the user asks for the download', () => {

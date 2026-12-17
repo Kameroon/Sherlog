@@ -4,12 +4,13 @@ import { BUILT_IN_PROFILES } from '../src/core/profiles';
 import type { HeadRead } from '../src/sources/readHead';
 import { consoleLog, scanResult } from './helpers/fakeScanner';
 import { readSample } from './helpers/samples';
-import { chooseFile, finish, setup, startAnalysis } from './helpers/workspace';
+import { chooseFile, finish, openTab, setup, startAnalysis } from './helpers/workspace';
 
 const realLog = readSample('real-serilog.log');
 const text = (selector: string): string => document.querySelector(selector)?.textContent ?? '';
 const counters = (): (string | null)[] => [...document.querySelectorAll('.counter')].map((counter) => counter.textContent);
 const addRule = (rule: string) => {
+  openTab('Ignorer');
   fireEvent.change(screen.getByLabelText('Ignorer les entrées qui contiennent'), { target: { value: rule } });
   fireEvent.click(screen.getByRole('button', { name: 'Ajouter la règle' }));
 };
@@ -190,6 +191,7 @@ describe('LogWorkspace preparing', () => {
       expect.stringContaining('600prêtes') as unknown,
     ]);
     expect(screen.getByText(/Analyse terminée sur votre ordinateur/)).toBeInTheDocument();
+    openTab('Ignorer');
     expect(screen.getByRole('button', { name: 'Retirer la règle /health' })).toBeInTheDocument();
   });
 
@@ -213,6 +215,7 @@ describe('LogWorkspace preparing', () => {
     const scanner = setup();
     await startAnalysis(scanner);
     finish(scanner);
+    openTab('Ignorer');
     const field = screen.getByLabelText('Ignorer les entrées qui contiennent');
     field.focus();
 
@@ -235,6 +238,71 @@ describe('LogWorkspace preparing', () => {
 
     // Assert
     expect(screen.getByText(/Rien à analyser : toutes les entrées sont écartées/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyser ce journal' })).toBeDisabled();
+  });
+
+  it('should keep the analysis button in a bar that says how many entries are ready', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(realLog, 'real.log');
+
+    // Assert
+    const bar = screen.getByRole('region', { name: 'Barre d’analyse' });
+    expect(within(bar).getByRole('button', { name: 'Analyser ce journal' })).toBeEnabled();
+    expect(bar).toHaveTextContent('21 entrées prêtes à analyser');
+    expect(bar).toHaveTextContent('Rien n’est envoyé sur Internet.');
+  });
+
+  it('should show the entries left once a rule is added, in the bar', async () => {
+    // Arrange
+    setup();
+    await chooseFile(realLog, 'real.log');
+
+    // Act
+    addRule('/health');
+
+    // Assert
+    expect(screen.getByRole('region', { name: 'Barre d’analyse' })).toHaveTextContent('6 entrées prêtes à analyser');
+  });
+
+  it('should take the bar away once the log is analysed, since there is nothing left to start', async () => {
+    // Arrange
+    const scanner = setup();
+    await startAnalysis(scanner);
+
+    // Act
+    finish(scanner);
+
+    // Assert
+    expect(screen.queryByRole('region', { name: 'Barre d’analyse' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
+  });
+
+  it('should offer to choose another log next to the name of the log, not in the bar', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(realLog, 'real.log');
+
+    // Assert
+    expect(within(screen.getByRole('region', { name: 'Barre d’analyse' })).queryByRole('button', { name: 'Choisir un autre journal' })).not.toBeInTheDocument();
+    expect(document.querySelector('.detected')).toContainElement(screen.getByRole('button', { name: 'Choisir un autre journal' }));
+  });
+
+  it('should say in the bar why the analysis is refused when the period is invalid, whichever tab is shown', async () => {
+    // Arrange
+    setup();
+    await chooseFile(realLog, 'real.log');
+    setTimes('12:07', '12:06');
+
+    // Act
+    openTab('Format');
+
+    // Assert
+    expect(within(screen.getByRole('region', { name: 'Barre d’analyse' })).getByText('Période : La fin doit suivre le début : un passage de minuit n’est pas géré.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analyser ce journal' })).toBeDisabled();
   });
 
@@ -381,6 +449,7 @@ describe('LogWorkspace preparing with a period of times of day', () => {
     setTimes('12:06', '12:06');
 
     // Act
+    openTab('Période');
     fireEvent.click(screen.getByRole('button', { name: 'Effacer la période' }));
 
     // Assert
