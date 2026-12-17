@@ -65,12 +65,13 @@ function show(records: readonly ErrorRecord[], options: Options = {}) {
   return { requests, chatRequests: () => requests.filter(isChat), rerenderWith: (provider: ProviderChoice | null) => view.rerender(ui(provider)) };
 }
 
-const sendPanel = () => screen.getByRole('region', { name: 'Envoi à l’IA' });
+/** The bar that sticks to the bottom of the window: the button that sends the errors chosen is there. */
+const sendBar = () => screen.getByRole('region', { name: 'Barre d’envoi' });
 /** Has the model analyse the error of a row, and waits for its answer: the chat opens after it. */
 const analyse = async (row = 0, summary = FIRST_SUMMARY): Promise<void> => {
   select(row);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
-  fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+  fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
   await screen.findByText(summary);
 };
 const chat = () => screen.getByRole('region', { name: 'Discuter de cette erreur' });
@@ -121,7 +122,7 @@ describe('ErrorBrowser chat is opened by the analysis of the model', () => {
 
     // Act
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
 
     // Assert
     await screen.findByText('Analyse en cours…', { selector: '.hint' });
@@ -135,7 +136,7 @@ describe('ErrorBrowser chat is opened by the analysis of the model', () => {
 
     // Act
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
 
     // Assert
     expect((await screen.findAllByText(/clé est refusée par Anthropic/)).length).toBeGreaterThan(0);
@@ -162,7 +163,7 @@ describe('ErrorBrowser chat is opened by the analysis of the model', () => {
 
     // Act
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
     await screen.findByText(/Format non structuré/);
 
     // Assert
@@ -252,7 +253,7 @@ describe('ErrorBrowser chat first question', () => {
     const { chatRequests } = show([record(0, 0)], { analysisAnswer: () => reply('Je pense que c’est le réseau.') });
     select(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
     await screen.findByText(/Format non structuré/);
 
     // Act
@@ -406,7 +407,7 @@ describe('ErrorBrowser chat conversation', () => {
     await analyse();
     ask('Pourquoi ?');
     await within(thread()).findByText('Le délai est trop court.');
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
     await screen.findByText('Autre résumé.');
 
     // Act

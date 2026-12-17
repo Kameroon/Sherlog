@@ -33,6 +33,8 @@ function setupWithProvider(storageScope: StorageScope | null = scope) {
 
 const steps = () => within(screen.getByRole('list', { name: 'Étapes' })).getAllByRole('listitem');
 const sendPanel = () => screen.getByRole('region', { name: 'Envoi à l’IA' });
+/** The bar that sticks to the bottom of the window: the button, and what to do before it can be used. */
+const sendBar = () => screen.getByRole('region', { name: 'Barre d’envoi' });
 
 describe('LogWorkspace provider settings', () => {
   it('should not offer a key or a model before the log is analysed', async () => {
@@ -99,7 +101,7 @@ describe('LogWorkspace provider settings', () => {
 
     // Assert
     expect(requests).toHaveLength(0);
-    expect(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
+    expect(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
   });
 
   it('should make the sending the current step once the log is analysed', async () => {
@@ -142,7 +144,7 @@ describe('LogWorkspace analysis of an error', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
 
     // Act
-    fireEvent.click(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
 
     // Assert
     expect(await screen.findByText('Le traitement a échoué.')).toBeInTheDocument();
@@ -160,8 +162,8 @@ describe('LogWorkspace analysis of an error', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
 
     // Assert
-    expect(within(sendPanel()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
-    expect(within(sendPanel()).getByText(/Choisissez un fournisseur/)).toBeInTheDocument();
+    expect(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
+    expect(within(sendBar()).getByText(/Choisissez un fournisseur/)).toBeInTheDocument();
     expect(requests).toHaveLength(0);
   });
 });
