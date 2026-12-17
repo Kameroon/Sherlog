@@ -10,6 +10,7 @@ import { formatCount, formatSize } from './format';
 import { IgnoreTool } from './IgnoreTool';
 import { MaskTool } from './MaskTool';
 import { PeriodTool } from './PeriodTool';
+import { PreparationTabs } from './PreparationTabs';
 import { PreparedPreview } from './PreparedPreview';
 import { Tip } from './Tip';
 
@@ -97,6 +98,13 @@ export function PreparationScreen({
             {name}
           </h2>
           <span className="chip">Lu sur cet ordinateur</span>
+          <Tip text="Revient au choix du journal et vide le champ de texte collé. Les réglages de préparation sont oubliés.">
+            {(describedBy) => (
+              <button type="button" className="button-link" aria-describedby={describedBy} onClick={onReset}>
+                Choisir un autre journal
+              </button>
+            )}
+          </Tip>
         </div>
         {counts !== null && (
           <>
@@ -140,51 +148,97 @@ export function PreparationScreen({
 
       <div className="prep-layout">
         <div className="prep-tools">
-          <FormatPanel
-            profile={profile}
-            recognised={recognised}
-            unrecognisedReason={unrecognisedReason}
-            orphanLines={preview?.orphanLines ?? 0}
-            readsNothing={readsNothing}
-            otherFormat={preview?.otherFormat ?? { lines: 0, labels: [] }}
-            complete={complete}
-            onChange={onProfileChange}
-          />
-          {profile !== null && counts !== null && (
-            <>
-              <IgnoreTool
-                preparation={preparation}
-                onChange={onPreparationChange}
-                counts={counts.ignoredPerRule}
-                countsAreForTheBeginning={forTheBeginning}
-              />
-              <PeriodTool
-                preparation={preparation}
-                onChange={onPreparationChange}
-                withDate={!profile.limited}
-                range={preview?.timeRange ?? null}
-                forTheBeginning={!complete}
-                ignoredByPeriod={counts.ignoredByPeriod}
-                problem={periodProblem}
-              />
-              <MaskTool
-                masking={masking}
-                onChange={onMaskingChange}
-                occurrences={preview?.masking.occurrences ?? { email: 0, secret: 0, ip: 0, card: 0, guid: 0, urlHost: 0 }}
-                forTheBeginning={!complete}
-                showingOriginal={showingOriginal}
-                onShowOriginalChange={setShowingOriginal}
-              />
-            </>
+          {profile !== null && counts !== null ? (
+            <PreparationTabs
+              label="Réglages de la préparation"
+              tabs={[
+                {
+                  id: 'format',
+                  label: 'Format',
+                  panel: (
+                    <FormatPanel
+                      profile={profile}
+                      recognised={recognised}
+                      unrecognisedReason={unrecognisedReason}
+                      orphanLines={preview?.orphanLines ?? 0}
+                      readsNothing={readsNothing}
+                      otherFormat={preview?.otherFormat ?? { lines: 0, labels: [] }}
+                      complete={complete}
+                      onChange={onProfileChange}
+                    />
+                  ),
+                },
+                {
+                  id: 'ignore',
+                  label: 'Ignorer',
+                  count: preparation.ignoreTexts.length,
+                  panel: <IgnoreTool preparation={preparation} onChange={onPreparationChange} counts={counts.ignoredPerRule} countsAreForTheBeginning={forTheBeginning} />,
+                },
+                {
+                  id: 'period',
+                  label: 'Période',
+                  panel: (
+                    <PeriodTool
+                      preparation={preparation}
+                      onChange={onPreparationChange}
+                      withDate={!profile.limited}
+                      range={preview?.timeRange ?? null}
+                      forTheBeginning={!complete}
+                      ignoredByPeriod={counts.ignoredByPeriod}
+                      problem={periodProblem}
+                    />
+                  ),
+                },
+                {
+                  id: 'mask',
+                  label: 'Masquer',
+                  count: masking.size,
+                  panel: (
+                    <MaskTool
+                      masking={masking}
+                      onChange={onMaskingChange}
+                      occurrences={preview?.masking.occurrences ?? { email: 0, secret: 0, ip: 0, card: 0, guid: 0, urlHost: 0 }}
+                      forTheBeginning={!complete}
+                    />
+                  ),
+                },
+              ]}
+            />
+          ) : (
+            // Without a format there is nothing to read the log with: only its choice is offered.
+            <FormatPanel
+              profile={profile}
+              recognised={recognised}
+              unrecognisedReason={unrecognisedReason}
+              orphanLines={preview?.orphanLines ?? 0}
+              readsNothing={readsNothing}
+              otherFormat={preview?.otherFormat ?? { lines: 0, labels: [] }}
+              complete={complete}
+              onChange={onProfileChange}
+            />
           )}
         </div>
         {preview !== null && (
-          <PreparedPreview preview={preview} name={name} headBytes={head.length} sourceBytes={source.size} complete={complete} showOriginal={showingOriginal} />
+          <PreparedPreview preview={preview} name={name} headBytes={head.length} sourceBytes={source.size} complete={complete} showOriginal={showingOriginal} onShowOriginalChange={setShowingOriginal} />
         )}
       </div>
 
-      <div className="actions">
-        {onAnalyse !== undefined && (
+      {settingsChanged && (
+        <p className="hint" role="status">
+          Vous avez changé les réglages : relancez l’analyse pour en tenir compte.
+        </p>
+      )}
+      {onAnalyse !== undefined && (
+        // Sticks to the bottom of the window while the settings are on screen: the button is within reach whatever the tab or the scroll.
+        <section className="analyse-bar" aria-label="Barre d’analyse">
+          <div className="analyse-bar-text">
+            {/* The reason lives in the « Période » tab; the button that is refused is here, and the tab shown may be another one. */}
+            {periodProblem !== null && <p className="notice notice-error">{`Période : ${periodProblem}`}</p>}
+            {counts !== null && (
+              <p className="analyse-bar-count">{`${formatCount(counts.ready)} ${counts.ready > 1 ? 'entrées prêtes' : 'entrée prête'} à analyser`}</p>
+            )}
+            <p className="small-note">L’analyse se fait sur cet ordinateur. Rien n’est envoyé sur Internet.</p>
+          </div>
           <Tip text="Lance l’analyse sur votre ordinateur avec les réglages ci-dessus et liste les erreurs. Rien n’est envoyé sur Internet.">
             {(describedBy) => (
               <button type="button" className="button-primary" aria-describedby={describedBy} disabled={cannotAnalyse} onClick={onAnalyse}>
@@ -192,20 +246,7 @@ export function PreparationScreen({
               </button>
             )}
           </Tip>
-        )}
-        <Tip text="Revient au choix du journal et vide le champ de texte collé. Les réglages de préparation sont oubliés.">
-          {(describedBy) => (
-            <button type="button" className="button-link" aria-describedby={describedBy} onClick={onReset}>
-              Choisir un autre journal
-            </button>
-          )}
-        </Tip>
-      </div>
-      {onAnalyse !== undefined && <p className="hint">L’analyse se fait sur cet ordinateur. Rien n’est envoyé sur Internet.</p>}
-      {settingsChanged && (
-        <p className="hint" role="status">
-          Vous avez changé les réglages : relancez l’analyse pour en tenir compte.
-        </p>
+        </section>
       )}
     </section>
   );

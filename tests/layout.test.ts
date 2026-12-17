@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 const APP_CSS = readFileSync('src/index.css', 'utf-8');
 
-/** The declarations of the first rule whose selector is exactly `selector`; the stylesheet has no nesting. */
+/** The declarations of the first rule whose selector is `selector`, alone or in a list that continues after it; the stylesheet has no nesting. */
 function declarationsOf(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const declarations = APP_CSS.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))?.[1];
+  const declarations = APP_CSS.match(new RegExp(`(?:^|\\n)${escaped}(?:,[^{}]*)?\\s*\\{([^}]*)\\}`))?.[1];
   if (declarations === undefined) {
     throw new Error(`src/index.css has no rule for ${selector}: update this test.`);
   }
@@ -17,6 +17,15 @@ describe('layout of the results', () => {
   it('should stick the sending bar to the bottom of the window', () => {
     // Act
     const declarations = declarationsOf('.send-bar');
+
+    // Assert
+    expect(declarations).toMatch(/position:\s*sticky/);
+    expect(declarations).toMatch(/bottom:\s*0/);
+  });
+
+  it('should stick the analysis bar of the preparation to the bottom of the window too', () => {
+    // Act
+    const declarations = declarationsOf('.analyse-bar');
 
     // Assert
     expect(declarations).toMatch(/position:\s*sticky/);

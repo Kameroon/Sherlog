@@ -145,7 +145,15 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     (await evaluate(`[...document.querySelectorAll('.counter')].map((counter) => counter.querySelector('strong').textContent + ' ' + counter.querySelector('span').textContent)`)).map(plain);
   const count = (selector) => evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
   const same = (actual, expectedList) => JSON.stringify(actual) === JSON.stringify(expectedList);
+  /** Shows a tab of the settings of the preparation (Format, Ignorer, Période, Masquer), like a click of the user. */
+  const openTab = async (name) => {
+    const found = await evaluate(`(() => { const tab = [...document.querySelectorAll('[role=tab]')].find((candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(name)})); if (!tab) return false; if (tab.getAttribute('aria-selected') !== 'true') tab.click(); return true; })()`);
+    if (!found) {
+      throw new Error(`onglet introuvable : ${name}`);
+    }
+  };
   const addRule = async (rule) => {
+    await openTab('Ignorer');
     await evaluate(
       `(() => { const field = document.querySelector('input.text-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(rule)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
     );
@@ -208,6 +216,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le panneau reste affiché avec les chiffres exacts de l’analyse', same(exact, withRule) && (await evaluate(hasText('Chiffres exacts de l’analyse'))), exact.join(' | '));
   check('le focus est sur la phrase de résultat', (await focused()).startsWith('P | Analyse terminée'), await focused());
 
+  await openTab('Ignorer');
   await click('Retirer');
   check('changer un réglage efface le résultat et le dit', !(await evaluate(hasText('Analyse terminée'))) && (await evaluate(hasText('Vous avez changé les réglages'))));
   check('le focus passe au champ des règles quand une règle est retirée', (await focused()).startsWith('INPUT'), await focused());
@@ -222,6 +231,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
 
   // 2b. A period of times of day on the real sample, still on screen after its analysis.
   check('un format sans date propose deux champs heure', await evaluate(`document.querySelectorAll('input[type=time]').length === 2`));
+  await openTab('Période');
   await setDateTime('Heure de début', '12:06');
   await setDateTime('Heure de fin', '12:06');
   check('changer la période après l’analyse efface le résultat et le dit', !(await evaluate(hasText('Analyse terminée'))) && (await evaluate(hasText('Vous avez changé les réglages'))));
@@ -248,16 +258,29 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   await click('Afficher le texte d’origine');
   check('le texte d’origine s’affiche sur demande', (await text('.excerpt')).includes('Password=S3cr3t!'));
   await click('Afficher le texte d’origine');
-  // 2d bis. The two big blocks fold: the content really leaves the page (the `hidden` attribute must not be overridden by the CSS).
+  // 2d bis. The settings are in tabs: one tool on screen, the others really out of the page (the `hidden` attribute must not be overridden by the CSS).
   const shown = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).getClientRects().length > 0`);
-  check('les deux blocs sont ouverts au départ', (await shown('.mask-rules')) && (await shown('.excerpt-scroll')));
-  await click('Masquer les données sensibles');
+  check('au départ, seul l’onglet Format est à l’écran', (await shown('select')) && !(await shown('.mask-rules')) && !(await shown('input[type=datetime-local]')));
+  await openTab('Masquer');
+  check('l’onglet Masquer montre les six règles en cartes et cache le Format', (await shown('.mask-rules')) && (await count('.mask-card')) === 6 && (await count('.tabpanel:not([hidden]) select')) === 0);
+  check('l’onglet Masquer dit combien de règles sont actives', (await evaluate(`[...document.querySelectorAll('[role=tab]')].find((tab) => tab.textContent.startsWith('Masquer')).textContent`)).includes('4'));
+  // A tooltip comes with the pointer on a card, and goes with it.
+  const guidCard = `[...document.querySelectorAll('.mask-card')].find((card) => card.textContent.includes('GUID'))`;
+  const tooltipState = () => evaluate(`getComputedStyle(${guidCard}.querySelector('[role=tooltip]')).visibility`);
+  check('l’infobulle d’une carte est cachée tant que le pointeur n’y est pas', (await tooltipState()) === 'hidden');
+  await evaluate(`${guidCard}.scrollIntoView({ block: 'center' })`);
+  const { x, y } = await evaluate(`(() => { const r = ${guidCard}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await sleep(300);
+  check('au passage du pointeur sur une carte, son infobulle explique la règle', (await tooltipState()) === 'visible' && (await evaluate(`${guidCard}.querySelector('[role=tooltip]').textContent.length > 20`)));
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await openTab('Format');
+  // The preview folds: its content leaves the page.
+  check('l’aperçu est ouvert au départ', await shown('.excerpt-scroll'));
   await click('Aperçu du journal préparé');
-  check('les flèches replient le masquage et l’aperçu : leur contenu quitte la page', !(await shown('.mask-rules')) && !(await shown('.excerpt-scroll')));
-  check('un bloc replié le dit à l’écran (aria-expanded=false)', (await evaluate(`document.querySelectorAll('.foldable-toggle[aria-expanded="false"]').length`)) === 2);
-  await click('Masquer les données sensibles');
+  check('la flèche replie l’aperçu : son contenu quitte la page, et le dit à l’écran (aria-expanded=false)', !(await shown('.excerpt-scroll')) && (await evaluate(`document.querySelectorAll('.foldable-toggle[aria-expanded="false"]').length`)) === 1);
   await click('Aperçu du journal préparé');
-  check('les flèches rouvrent les deux blocs', (await shown('.mask-rules')) && (await shown('.excerpt-scroll')));
+  check('la flèche rouvre l’aperçu', await shown('.excerpt-scroll'));
   check('un format avec date propose des champs date et heure', await evaluate(`!!document.querySelector('input[type=datetime-local]')`) && !(await evaluate(`!!document.querySelector('input[type=time]')`)));
   await setDateTime('Début (date et heure)', '2026-11-04T08:16');
   await setDateTime('Fin (date et heure)', '2026-11-04T08:16');
@@ -824,30 +847,29 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le fichier téléchargé est préparé comme un fichier choisi à la main, sans rien analyser', (await evaluate(hasText('Analyser ce journal'))) && !(await evaluate(hasText('Analyse terminée'))) && (await text('h2')).includes('app.log'));
   check('le jeton n’est ni à l’écran, ni dans l’adresse de la page, ni dans un stockage', !(await secretSeen()));
   check('le téléchargement n’a rien écrit dans la console et n’a rien envoyé à un fournisseur', problems.length === problemsBeforeDownload && providerRequests.length === providerCallsBefore, problems.slice(problemsBeforeDownload).join(' ; '));
-  // The settings of the preparation side by side: the longest format name ("Serilog console (sans date)") must shrink to
-  // its card, not widen it under the next one. The narrowest card is just before the grid drops a column, so a range
-  // of screen widths is tried rather than one.
+  // The settings of the preparation, tab by tab: the longest format name ("Serilog console (sans date)") must shrink to its
+  // panel, not widen it. A range of screen widths is tried rather than one, since a panel is narrowest just before a
+  // layout changes.
   const overflowAt = [];
-  let sideBySide = 0;
-  for (let width = 700; width <= 1600; width += 10) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    const layout = await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
-      const cards = [...document.querySelectorAll('.prep-tools > .panel')];
-      const columns = getComputedStyle(document.querySelector('.prep-tools')).gridTemplateColumns.split(' ').length;
-      const outside = cards.flatMap((card) => {
-        const right = card.getBoundingClientRect().right;
-        // A tooltip floats over the page by design: it is not content of the card.
-        return [...card.querySelectorAll('*')].filter((element) => !element.closest('.tooltip') && element.getBoundingClientRect().right > right + 0.5).map((element) => card.querySelector('h2').textContent + ' > ' + element.tagName.toLowerCase() + (element.className ? '.' + element.className : ''));
-      });
-      resolve({ columns, outside });
-    })))`);
-    sideBySide += layout.columns > 1 ? 1 : 0;
-    if (layout.outside.length > 0) {
-      overflowAt.push(`${width} px (${layout.columns} colonnes) : ${[...new Set(layout.outside)].slice(0, 3).join(', ')}`);
+  for (const tab of ['Format', 'Ignorer', 'Période', 'Masquer']) {
+    await openTab(tab);
+    for (let width = 700; width <= 1600; width += 10) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      const outside = await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const cards = [...document.querySelectorAll('.prep-tools .tabpanel:not([hidden]) > .panel')];
+        resolve(cards.flatMap((card) => {
+          const right = card.getBoundingClientRect().right;
+          // A tooltip floats over the page by design: it is not content of the card.
+          return [...card.querySelectorAll('*')].filter((element) => !element.closest('.tooltip') && element.getBoundingClientRect().right > right + 0.5).map((element) => card.querySelector('h2').textContent + ' > ' + element.tagName.toLowerCase() + (element.className ? '.' + element.className : ''));
+        }));
+      })))`);
+      if (outside.length > 0) {
+        overflowAt.push(`${tab}, ${width} px : ${[...new Set(outside)].slice(0, 3).join(', ')}`);
+      }
     }
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
-  check('les réglages de la préparation, côte à côte ou non, ne dépassent jamais de leur carte, pas même la liste des formats', sideBySide > 0 && overflowAt.length === 0, overflowAt.slice(0, 4).join(' | '));
+  check('les réglages de la préparation, dans chaque onglet et à toute largeur, ne dépassent jamais de leur carte, pas même la liste des formats', overflowAt.length === 0, overflowAt.slice(0, 4).join(' | '));
   await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('.url-source input')`, 'le retour au choix de la source');
   check('de retour au choix, le champ de l’adresse est vide', (await evaluate(`document.querySelector('.url-source input').value`)) === '');

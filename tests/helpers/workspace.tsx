@@ -28,3 +28,11 @@ export const finish = (scanner: ReturnType<typeof fakeScanner>, records: readonl
   scanner.emit({ type: 'errors', records });
   scanner.emit({ type: 'done', result });
 };
+
+/** Shows a tab of the preparation settings (Format, Ignorer, Période, Masquer), unless it is already the one shown: clicking it would move the focus. */
+export const openTab = (name: string) => {
+  const tab = screen.getByRole('tab', { name: new RegExp(`^${name}`) });
+  if (tab.getAttribute('aria-selected') !== 'true') {
+    fireEvent.click(tab);
+  }
+};

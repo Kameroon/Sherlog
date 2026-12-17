@@ -71,6 +71,7 @@ const PAIRS: readonly (readonly [text: TokenName, surface: TokenName, minimum: n
   ['color-error', 'color-badge', TEXT],
   ['color-control-border', 'color-bg', CONTROL],
   ['color-control-border', 'color-surface', CONTROL],
+  ['color-control-border', 'color-surface-raised', CONTROL],
 ];
 
 describe('design tokens contrast', () => {

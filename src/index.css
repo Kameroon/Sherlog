@@ -596,9 +596,69 @@ button:disabled {
   margin-top: var(--space-3);
 }
 
-/* The settings side by side, then the preview across the whole width: a log line reads on one line. */
+/* The settings in tabs, then the preview across the whole width: a log line reads on one line. */
 .prep-tools {
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -1px;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--color-ink);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+.tab-count {
+  font-size: 0.75rem;
+}
+
+.tabpanel {
+  margin-top: var(--space-2);
+}
+
+.tabpanel[hidden] {
+  display: none;
+}
+
+/* The button that shows the original text sits across from the caption of the preview. */
+.prep-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.prep-view-head p {
+  margin: 0;
 }
 
 .prep-tools .panel,
@@ -606,10 +666,9 @@ button:disabled {
   margin-top: 0;
 }
 
-/* A card keeps the width of its column: a long control (the list of formats) shrinks to it instead of widening the card. */
+/* A tool keeps the width of the page: a long control (the list of formats) shrinks to it instead of widening the panel. */
 .prep-tools .panel {
   grid-template-columns: minmax(0, 1fr);
-  /* The cards have the height of the tallest: their content stays at the top instead of spreading out. */
   align-content: start;
 }
 
@@ -801,24 +860,85 @@ button:disabled {
 
 /* ---- Masking tool ---- */
 
-/* The masking tool has six rules with a description each: it takes the whole row under the three other settings. */
-.mask-tool {
-  grid-column: 1 / -1;
-}
-
+/* One card per rule, three by two on a wide window. The whole card is the switch; the description is its tooltip. */
 .mask-rules {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.mask-rule {
+@media (max-width: 60rem) {
+  .mask-rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mask-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+}
+
+.mask-card.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+}
+
+/* The tooltip hangs over the card, so the wrapper of the tooltip takes the card's whole width. */
+.mask-card .has-tip {
+  display: block;
+}
+
+.mask-card-label {
   display: grid;
-  align-content: start;
-  gap: 0.3rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.75rem;
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+}
+
+/* The box is out of sight: the card shows the focus instead. */
+.mask-card-label:has(input:focus-visible) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+.mask-card-name {
+  font-weight: 600;
+}
+
+.mask-switch {
+  position: relative;
+  grid-row: 1 / 3;
+  grid-column: 2;
+  width: 2.6rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--color-control-border);
+}
+
+.mask-switch::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.mask-card.is-on .mask-switch {
+  background: var(--color-accent);
+}
+
+.mask-card.is-on .mask-switch::after {
+  left: 1.3rem;
 }
 
 .mask-rule-label {
@@ -841,7 +961,7 @@ button:disabled {
   color: var(--color-muted);
 }
 
-.mask-tool .button-secondary[aria-pressed='true'] {
+.prep-view-head .button-secondary[aria-pressed='true'] {
   border-color: var(--color-accent);
   background: var(--color-selected);
 }
@@ -881,10 +1001,12 @@ button:disabled {
 }
 
 /*
- * The sending bar sticks to the bottom of the window while the results are on screen. The page keeps room for it
- * (scroll-padding-bottom on html), or the element that receives the focus could end up hidden behind it (WCAG 2.2, 2.4.11).
+ * The sending bar sticks to the bottom of the window while the results are on screen, and the analysis bar of the
+ * preparation does the same while the settings are. The page keeps room for them (scroll-padding-bottom on html), or the
+ * element that receives the focus could end up hidden behind them (WCAG 2.2, 2.4.11).
  */
-.send-bar {
+.send-bar,
+.analyse-bar {
   position: sticky;
   bottom: 0;
   z-index: 5;
@@ -902,18 +1024,21 @@ button:disabled {
   box-shadow: var(--shadow-card);
 }
 
-.send-bar-text {
+.send-bar-text,
+.analyse-bar-text {
   display: grid;
   flex: 1 1 22rem;
   gap: 0.2rem;
   min-width: 0;
 }
 
-.send-bar-text p {
+.send-bar-text p,
+.analyse-bar-text p {
   margin: 0;
 }
 
-.send-bar-count {
+.send-bar-count,
+.analyse-bar-count {
   font-family: var(--font-serif);
   font-size: 1.125rem;
   font-weight: 700;

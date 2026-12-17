@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from 'react';
 import { addIgnoreText, removeIgnoreText } from '../core/preparation';
 import type { Preparation } from '../core/preparation';
-import { FoldablePanel } from './FoldablePanel';
 import { countOf } from './format';
 import { Tip } from './Tip';
+import { ToolPanel } from './ToolPanel';
 
 interface IgnoreToolProps {
   preparation: Preparation;
@@ -33,7 +33,7 @@ export function IgnoreTool({ preparation, onChange, counts, countsAreForTheBegin
   }
 
   return (
-    <FoldablePanel id={inputId} title="Ignorer des entrées">
+    <ToolPanel title="Ignorer des entrées">
       <p>
         Écartez ce qui n’a pas d’intérêt, par exemple les appels de santé (<code>/health</code>).
       </p>
@@ -101,6 +101,6 @@ export function IgnoreTool({ preparation, onChange, counts, countsAreForTheBegin
           ))}
         </ul>
       )}
-    </FoldablePanel>
+    </ToolPanel>
   );
 }
