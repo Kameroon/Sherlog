@@ -105,7 +105,8 @@ function SendItem({ record, analysis, number, group, byTime, hasDate, onRemove, 
  * the instructions to the model and a random delimiter are added at sending time.
  *
  * It renders two siblings, so that its parent decides where the second sticks: the panel with the errors and the
- * settings, and the sending bar (count, what the click does, the button, the progress). The bar sticks to the bottom
+ * settings, and the sending bar (count, what the click does, the button, the progress, and why an analysis failed:
+ * the user who clicked must see the failure without looking for it). The bar sticks to the bottom
  * of the window for as long as the results are on screen (`.send-bar` in `index.css`): the user chooses an error in
  * the detail and sends it without scrolling down to the panel. It is not part of the panel, because a sticky element
  * only sticks inside its parent: placed in the panel, it would appear only once the panel itself was in view.
@@ -123,6 +124,10 @@ export function SendPanel({ records, groups, chosen, fileName, masking, hasDate,
     [chosen, records, groups, hasDate],
   );
   const analysed = items.filter((item) => analyses.get(item.fingerprintId)?.status === 'done').length;
+  const failures = items.flatMap((item) => {
+    const entry = analyses.get(item.fingerprintId);
+    return entry?.status === 'failed' ? [entry.message] : [];
+  });
   const applied = REDACTION_RULES.filter((rule) => rulesForSending(masking).has(rule.id)).map((rule) => rule.label);
 
   return (
@@ -193,6 +198,13 @@ export function SendPanel({ records, groups, chosen, fileName, masking, hasDate,
           {progress === null && analysed > 0 && (
             <p className="hint" role="status">
               {`Analyse terminée : ${formatCount(analysed)} sur ${formatCount(items.length)}.`}
+            </p>
+          )}
+          {/* Without role="alert": the item of the panel and the detail already announce the same failure. This one is for the eyes: the bar is the only place of the sending always on screen. */}
+          {progress === null && failures[0] !== undefined && (
+            <p className="notice notice-error">
+              {failures.length > 1 ? `${formatCount(failures.length)} analyses ont échoué. La première : ` : 'L’analyse a échoué : '}
+              {failures[0]}
             </p>
           )}
         </div>

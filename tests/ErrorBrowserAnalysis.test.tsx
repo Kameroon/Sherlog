@@ -493,6 +493,20 @@ describe('ErrorBrowser sending to the model', () => {
     expect(rows()[0]).not.toHaveTextContent('Analysé');
   });
 
+  it('should say why it failed in the sending bar, which stays on screen, and not only further down', async () => {
+    // Arrange
+    show([record(0, 0)], { answer: () => jsonAnswer({ error: { message: 'invalid x-api-key' } }, 401) });
+    chooseRows(0);
+
+    // Act
+    send();
+
+    // Assert
+    await waitFor(() => {
+      expect(bar()).toHaveTextContent(/L’analyse a échoué : La clé est refusée par Anthropic/);
+    });
+  });
+
   it('should never show the key in what it says of a failure', async () => {
     // Arrange
     show([record(0, 0)], { answer: () => jsonAnswer({ error: { message: `invalid ${anthropic.apiKey}` } }, 400) });
