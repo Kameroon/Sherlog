@@ -51,26 +51,42 @@ function SourceTile({ kind, title, highlighted = false, children }: SourceTilePr
   );
 }
 
+/** What the tiles open under themselves: the address form, or the field to paste into. One at a time. */
+type Panel = 'url' | 'text';
+
 /**
- * The ways to give Sherlog a log, one tile each: a file, a folder (Chrome and Edge), a file of an allowed storage account,
- * or text pasted from a terminal or Docker (its field is shown under the tiles when the user asks for it). Choosing only reads the beginning to recognise the format: nothing is analysed or sent.
+ * The ways to give Sherlog a log, one tile each, side by side: a file, a folder (Chrome and Edge), a file of an allowed
+ * storage account, or text pasted from a terminal or Docker. A tile holds a sentence and one button; what needs room (the
+ * address form, the field to paste into, the files of a folder) opens under the tiles, across their width, when the user
+ * asks for it. Choosing only reads the beginning to recognise the format: nothing is analysed or sent.
  */
 export function SourcePicker({ onFile, onText, scope = null, folderDependencies, urlDependencies }: SourcePickerProps) {
   // Kept here, not in the field: closing the block and opening it again does not lose what was pasted.
   const [text, setText] = useState('');
-  const [pasting, setPasting] = useState(false);
+  const [open, setOpen] = useState<Panel | null>(null);
+  const pasting = open === 'text';
   const pasteField = useRef<HTMLTextAreaElement>(null);
+  const urlField = useRef<HTMLInputElement>(null);
+  // The folder source draws its list of files here, under the tiles: the node is known once this component is mounted.
+  const [folderPanel, setFolderPanel] = useState<HTMLElement | null>(null);
   const pastePanelId = useId();
+  const urlPanelId = useId();
+  const toggle = (panel: Panel): void => {
+    setOpen(open === panel ? null : panel);
+  };
   useEffect(() => {
-    // The user opened the block to paste at once: the field is the next thing they need.
-    if (pasting) {
+    // The user opened a block to type or paste at once: its field is the next thing they need.
+    if (open === 'text') {
       pasteField.current?.focus();
+    } else if (open === 'url') {
+      urlField.current?.focus();
     }
-  }, [pasting]);
+  }, [open]);
 
   return (
     <div className="source-picker">
       <SourceTile kind="file" title="Un fichier" highlighted>
+        <p className="hint">Le fichier est lu dans ce navigateur : il n’est ni envoyé, ni modifié.</p>
         <Tip text="Ouvre le sélecteur de fichiers. Le fichier est lu dans ce navigateur : il n’est ni envoyé, ni analysé, ni modifié.">
           {(describedBy) => (
             <label className="button-primary file-button">
@@ -89,15 +105,30 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
             </label>
           )}
         </Tip>
-        <p className="hint">Le fichier est lu dans ce navigateur : il n’est ni envoyé, ni modifié.</p>
       </SourceTile>
 
       <SourceTile kind="folder" title="Un dossier">
-        <FolderSource scope={scope} onFile={onFile} {...folderDependencies} />
+        <FolderSource scope={scope} onFile={onFile} panel={folderPanel} {...folderDependencies} />
       </SourceTile>
 
       <SourceTile kind="url" title="Une adresse">
-        <UrlSource onFile={onFile} {...urlDependencies} />
+        <p className="hint">Lien SAS en lecture seule d’un fichier du compte autorisé.</p>
+        <Tip text="Affiche, sous les quatre blocs, le formulaire où saisir l’adresse du fichier. Rien n’est téléchargé avant que vous le demandiez.">
+          {(describedBy) => (
+            <button
+              type="button"
+              className="button-secondary"
+              aria-expanded={open === 'url'}
+              aria-controls={urlPanelId}
+              aria-describedby={describedBy}
+              onClick={() => {
+                toggle('url');
+              }}
+            >
+              Saisir l’adresse
+            </button>
+          )}
+        </Tip>
       </SourceTile>
 
       <SourceTile kind="text" title="Du texte collé">
@@ -111,7 +142,7 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
               aria-controls={pastePanelId}
               aria-describedby={describedBy}
               onClick={() => {
-                setPasting(!pasting);
+                toggle('text');
               }}
             >
               Coller du texte
@@ -120,9 +151,14 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
         </Tip>
       </SourceTile>
 
-      <div id={pastePanelId} className="source-paste">
+      {/* Kept mounted when closed: a download that is going on goes on, and what was typed stays. */}
+      <div id={urlPanelId} className="source-panel" hidden={open !== 'url'}>
+        <UrlSource onFile={onFile} inputRef={urlField} {...urlDependencies} />
+      </div>
+
+      <div id={pastePanelId} className="source-panel" hidden={!pasting}>
         {pasting && (
-          <>
+          <div className="source-form">
             <div className="field">
               <label htmlFor={`${pastePanelId}-field`}>Collez ici des logs que vous avez copiés</label>
               <textarea
@@ -152,9 +188,11 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
                 </button>
               )}
             </Tip>
-          </>
+          </div>
         )}
       </div>
+
+      <div ref={setFolderPanel} className="source-folder" />
     </div>
   );
 }

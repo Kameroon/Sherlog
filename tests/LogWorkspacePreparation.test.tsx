@@ -26,12 +26,69 @@ describe('LogWorkspace preparing', () => {
     // Assert
     const steps = within(screen.getByRole('list', { name: 'Étapes' })).getAllByRole('listitem');
     expect(steps.map((step) => step.textContent)).toEqual([
-      expect.stringContaining('Choisir le journal') as unknown,
+      expect.stringContaining('Choisir') as unknown,
       expect.stringContaining('Préparer') as unknown,
       expect.stringContaining('Analyser') as unknown,
       expect.stringContaining('pas encore disponible') as unknown,
     ]);
     expect(steps[1]).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('should keep the steps in the top bar, whichever screen is shown', async () => {
+    // Arrange
+    setup();
+    const bar = () => within(screen.getByRole('banner')).getByRole('list', { name: 'Étapes' });
+    expect(bar()).toBeInTheDocument();
+
+    // Act
+    await chooseFile(realLog, 'real.log');
+
+    // Assert
+    expect(bar()).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('list', { name: 'Étapes' })).not.toBeInTheDocument();
+  });
+
+  it('should name the page after the log once it is chosen, and stop inviting to begin', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(realLog, 'real.log');
+
+    // Assert
+    expect(screen.getByRole('heading', { level: 1, name: 'real.log' })).toBeInTheDocument();
+    expect(screen.queryByText(/Prêt à/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Vos journaux restent dans votre navigateur/)).not.toBeInTheDocument();
+  });
+
+  it('should say where the log was read and with which format next to its name, and offer another log at the end of that line', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(realLog, 'real.log');
+
+    // Assert
+    const line = within(screen.getByRole('heading', { level: 1, name: 'real.log' }).parentElement as HTMLElement);
+    expect(line.getByText('Lu sur cet ordinateur')).toBeInTheDocument();
+    expect(line.getByText(/^Format reconnu : /)).toBeInTheDocument();
+    expect(line.getByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
+  });
+
+  it('should tag the errors and the lines left out in the preview', async () => {
+    // Arrange
+    setup();
+    await chooseFile(realLog, 'real.log');
+    const tags = (selector: string): (string | null)[] => [...document.querySelectorAll(`.excerpt ${selector} .line-tag`)].map((tag) => tag.textContent);
+    expect(tags('.is-error').length).toBeGreaterThan(0);
+    expect(tags('.is-error').every((tag) => tag === 'erreur')).toBe(true);
+
+    // Act
+    addRule('INF');
+
+    // Assert
+    expect(tags('.is-ignored').length).toBeGreaterThan(0);
+    expect(tags('.is-ignored').every((tag) => tag === 'écartée')).toBe(true);
   });
 
   it('should keep the preview in a named region that the keyboard can reach, since it scrolls', async () => {

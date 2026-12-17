@@ -20,14 +20,78 @@ describe('SourcePicker', () => {
 
   it('should keep what each source needs inside its own tile', () => {
     // Act
-    const { container } = showPicker();
+    const { container } = showPicker({ folderDependencies: { picker: () => Promise.reject(new DOMException('The user aborted a request.', 'AbortError')) } });
     const tiles = [...container.querySelectorAll<HTMLElement>('.source-tile')];
 
     // Assert
     expect(tiles).toHaveLength(4);
     expect(within(tiles[0] as HTMLElement).getByText('Choisir un fichier')).toBeInTheDocument();
-    expect(within(tiles[2] as HTMLElement).getByLabelText(/Adresse du fichier/)).toBeInTheDocument();
+    expect(within(tiles[1] as HTMLElement).getByRole('button', { name: 'Choisir un dossier' })).toBeInTheDocument();
+    expect(within(tiles[2] as HTMLElement).getByRole('button', { name: 'Saisir l’adresse' })).toBeInTheDocument();
     expect(within(tiles[3] as HTMLElement).getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
+  });
+
+  it('should give each tile one button and one sentence, and nothing that needs room', () => {
+    // Act
+    const { container } = showPicker();
+
+    // Assert
+    for (const tile of container.querySelectorAll<HTMLElement>('.source-tile')) {
+      expect(tile.querySelectorAll('input:not([type=file]), textarea')).toHaveLength(0);
+      expect(tile.querySelectorAll('p.hint').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('should not show the address form until the user asks for it', () => {
+    // Act
+    showPicker();
+
+    // Assert
+    expect(screen.getByLabelText(/Adresse du fichier/)).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'Saisir l’adresse' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('should show the address form under the tiles, with the focus in it, when the user clicks « Saisir l’adresse »', () => {
+    // Arrange
+    const { container } = showPicker();
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+
+    // Assert
+    const field = screen.getByLabelText(/Adresse du fichier/);
+    expect(field).toBeVisible();
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Saisir l’adresse' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.source-tile')?.contains(field)).toBe(false);
+  });
+
+  it('should keep one block open at a time: the address form closes when the user asks to paste', () => {
+    // Arrange
+    showPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
+
+    // Assert
+    expect(screen.getByLabelText(/Adresse du fichier/)).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'Saisir l’adresse' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toBeVisible();
+  });
+
+  it('should keep the address typed when the form is closed and opened again', () => {
+    // Arrange
+    showPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+    fireEvent.change(screen.getByLabelText(/Adresse du fichier/), { target: { value: 'https://x.example/a.log' } });
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+
+    // Assert
+    expect(screen.getByLabelText(/Adresse du fichier/)).toHaveValue('https://x.example/a.log');
   });
 
   it('should show only the four tiles until the user asks to paste text', () => {

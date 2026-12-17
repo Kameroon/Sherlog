@@ -34,7 +34,7 @@ describe('App', () => {
     await screen.findByRole('link', { name: 'Se connecter' });
   });
 
-  it('should say that no log source is loaded yet', async () => {
+  it('should show the steps in the header and the four ways to give a log in the main area', async () => {
     // Arrange
     vi.stubGlobal(
       'fetch',
@@ -45,7 +45,8 @@ describe('App', () => {
     render(<App />);
 
     // Assert
-    expect(within(screen.getByRole('main')).getByText(/Aucune source de logs chargée/)).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('list', { name: 'Étapes' })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Un fichier', 'Un dossier', 'Une adresse', 'Du texte collé']);
     await screen.findByRole('link', { name: 'Se connecter' });
   });
 });

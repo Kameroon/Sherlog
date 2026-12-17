@@ -41,7 +41,7 @@ describe('LogWorkspace format of a recognised log', () => {
     await chooseFile(readSample('log-analytics-apptraces.csv'), 'export.csv');
 
     // Assert
-    expect([...document.querySelectorAll('.excerpt li .line-tag')].slice(0, 2).map((tag) => tag.textContent)).toEqual(['colonnes', 'INFORMATION']);
+    expect(document.querySelector('.excerpt li .line-tag')?.textContent).toBe('colonnes');
   });
 
   it('should say the format is the user’s choice, not a recognised one, once another is picked', async () => {

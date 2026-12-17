@@ -11,12 +11,13 @@ const selectFirstError = () => {
 };
 
 describe('LogWorkspace choosing a source', () => {
-  it('should offer a file and a way to paste and say that no source is loaded', () => {
+  it('should offer a file and a way to paste, under a title that invites to begin, with what stays on the user’s side', () => {
     // Act
     setup();
 
     // Assert
-    expect(screen.getByText(/Aucune source de logs chargée/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Prêt à enquêter/ })).toBeInTheDocument();
+    expect(screen.getByText(/Vos journaux restent dans votre navigateur/)).toBeInTheDocument();
     expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Analyser ce journal' })).not.toBeInTheDocument();

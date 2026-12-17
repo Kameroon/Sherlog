@@ -92,12 +92,17 @@ export function PreparationScreen({
 
   return (
     <section aria-label="Préparation du journal">
-      <div className="panel prep-head">
+      <div className="prep-head">
         <div className="detected">
-          <h2 ref={titleRef} tabIndex={-1}>
+          <h1 ref={titleRef} tabIndex={-1}>
             {name}
-          </h2>
+          </h1>
           <span className="chip">Lu sur cet ordinateur</span>
+          {profile !== null && (
+            <span className="chip">
+              {profile === recognised ? 'Format reconnu' : 'Format choisi'} : {profile.label}
+            </span>
+          )}
           <Tip text="Revient au choix du journal et vide le champ de texte collé. Les réglages de préparation sont oubliés.">
             {(describedBy) => (
               <button type="button" className="button-link" aria-describedby={describedBy} onClick={onReset}>
@@ -158,7 +163,6 @@ export function PreparationScreen({
                   panel: (
                     <FormatPanel
                       profile={profile}
-                      recognised={recognised}
                       unrecognisedReason={unrecognisedReason}
                       orphanLines={preview?.orphanLines ?? 0}
                       readsNothing={readsNothing}
@@ -208,7 +212,6 @@ export function PreparationScreen({
             // Without a format there is nothing to read the log with: only its choice is offered.
             <FormatPanel
               profile={profile}
-              recognised={recognised}
               unrecognisedReason={unrecognisedReason}
               orphanLines={preview?.orphanLines ?? 0}
               readsNothing={readsNothing}

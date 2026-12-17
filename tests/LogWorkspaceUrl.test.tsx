@@ -16,10 +16,16 @@ function setup() {
   return { scanner, requests };
 }
 
+const typeAddress = (address: string): void => {
+  fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
+  fireEvent.change(screen.getByLabelText(/Adresse du fichier/), { target: { value: address } });
+};
+
 describe('LogWorkspace URL source', () => {
   it('should go from an address to the preparation of the file downloaded, with nothing analysed', async () => {
     // Arrange
     const { scanner } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’adresse' }));
     fireEvent.change(screen.getByLabelText(/Adresse du fichier/), { target: { value: sasUrl } });
 
     // Act
@@ -35,7 +41,7 @@ describe('LogWorkspace URL source', () => {
   it('should not show the address, token included, once the file is being prepared', async () => {
     // Arrange
     setup();
-    fireEvent.change(screen.getByLabelText(/Adresse du fichier/), { target: { value: sasUrl } });
+    typeAddress(sasUrl);
 
     // Act
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger et lire ce journal' }));

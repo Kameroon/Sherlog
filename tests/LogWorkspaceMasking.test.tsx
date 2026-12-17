@@ -147,7 +147,7 @@ describe('LogWorkspace masking tool', () => {
     // Arrange
     setup();
     await chooseFile(sample, 'dated.log');
-    const toggle = screen.getByRole('button', { name: 'Afficher le texte d’origine' });
+    const toggle = screen.getByRole('button', { name: 'Voir le texte d’origine' });
 
     // Act
     fireEvent.click(toggle);
@@ -165,7 +165,7 @@ describe('LogWorkspace masking tool', () => {
     await chooseFile(sample, 'dated.log');
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Afficher le texte d’origine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le texte d’origine' }));
 
     // Assert
     expect(screen.getByText(/reste sur cet écran/)).toBeInTheDocument();
@@ -314,18 +314,34 @@ describe('LogWorkspace masking cards', () => {
     openTab('Masquer');
 
     // Assert
-    expect(screen.getByRole('button', { name: 'Aperçu du journal préparé' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('region', { name: 'Aperçu du journal préparé' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Lignes de l’aperçu' })).toBeVisible();
   });
 
-  it('should fold and open the preview with its arrow', async () => {
+  it('should keep the preview open, with no arrow to fold it', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(sample, 'dated.log');
+
+    // Assert
+    expect(screen.queryByRole('button', { name: 'Aperçu du journal préparé' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Aperçu du journal préparé' })).toBeInTheDocument();
+  });
+
+  it('should say whether the preview is after the settings or the original text', async () => {
     // Arrange
     setup();
     await chooseFile(sample, 'dated.log');
+    const preview = within(screen.getByRole('region', { name: 'Aperçu du journal préparé' }));
+    expect(preview.getByText('après vos réglages')).toBeInTheDocument();
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Aperçu du journal préparé' }));
+    fireEvent.click(preview.getByRole('button', { name: 'Voir le texte d’origine' }));
 
     // Assert
-    expect(screen.getByRole('button', { name: 'Aperçu du journal préparé' })).toHaveAttribute('aria-expanded', 'false');
+    expect(preview.getByText('texte d’origine')).toBeInTheDocument();
+    expect(preview.queryByText('après vos réglages')).not.toBeInTheDocument();
   });
 });
