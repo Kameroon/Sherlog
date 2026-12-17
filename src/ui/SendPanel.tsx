@@ -11,7 +11,7 @@ import type { EntryPosition, EntryText } from '../sources/readEntryText';
 import type { NeighbourLines } from '../sources/readNeighbourLines';
 import { ExactText } from './ExactText';
 import { FoldablePanel } from './FoldablePanel';
-import { formatCount } from './format';
+import { countOf, formatCount } from './format';
 import type { AnalysisByFingerprint, AnalysisEntry } from './analysisState';
 import type { SendProgress } from './useAnalyses';
 
@@ -103,6 +103,12 @@ function SendItem({ record, analysis, number, group, byTime, hasDate, onRemove, 
  * chosen in the settings shown below the errors, but the sending comes with the analysis (the prompt that holds the
  * log as data is its work, `docs/PROMPTS.md`), and the button says so. This text is what comes from the log;
  * the instructions to the model and a random delimiter are added at sending time.
+ *
+ * It renders two siblings, so that its parent decides where the second sticks: the panel with the errors and the
+ * settings, and the sending bar (count, what the click does, the button, the progress). The bar sticks to the bottom
+ * of the window for as long as the results are on screen (`.send-bar` in `index.css`): the user chooses an error in
+ * the detail and sends it without scrolling down to the panel. It is not part of the panel, because a sticky element
+ * only sticks inside its parent: placed in the panel, it would appear only once the panel itself was in view.
  */
 export function SendPanel({ records, groups, chosen, fileName, masking, hasDate, countIsMinimum, readText, readNeighbours, onRemove, onClear, onShowAnalysis, provider, analyses, progress, onSend, onCancelSend, children }: SendPanelProps) {
   const id = useId();
@@ -120,80 +126,87 @@ export function SendPanel({ records, groups, chosen, fileName, masking, hasDate,
   const applied = REDACTION_RULES.filter((rule) => rulesForSending(masking).has(rule.id)).map((rule) => rule.label);
 
   return (
-    <section className="panel send-panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Envoi à l’IA</h2>
-      <p className="small-note">
-        Vous choisissez les erreurs à faire expliquer, une par erreur distincte ; le texte envoyé est celui de l’occurrence retenue. Il est tout ce qui vient de votre journal : les consignes données au modèle s’y ajoutent au moment de l’envoi.
-      </p>
-      {masking.size === 0 && (
-        <p className="notice notice-warning">
-          Aucun masquage choisi dans la préparation : seuls les masquages automatiques sont appliqués à l’envoi.
+    <>
+      <section className="panel send-panel" aria-labelledby={`${id}-title`}>
+        <h2 id={`${id}-title`}>Envoi à l’IA</h2>
+        <p className="small-note">
+          Vous choisissez les erreurs à faire expliquer, une par erreur distincte ; le texte envoyé est celui de l’occurrence retenue. Il est tout ce qui vient de votre journal : les consignes données au modèle s’y ajoutent au moment de l’envoi.
         </p>
-      )}
-      <p className="small-note">Masquages appliqués : {applied.join(', ')}.</p>
-      {items.length === 0 ? (
-        <p>Aucune erreur choisie.</p>
-      ) : (
-        <>
-          <ul className="send-items">
-            {items.map((item) => (
-              <SendItem
-                key={item.fingerprintId}
-                record={item.record}
-                analysis={analyses.get(item.fingerprintId)}
-                number={item.number}
-                group={item.group}
-                byTime={item.byTime}
-                hasDate={hasDate}
-                fileName={fileName}
-                masking={masking}
-                countIsMinimum={countIsMinimum}
-                readText={readText}
-                readNeighbours={readNeighbours}
-                onRemove={() => {
-                  onRemove(item.fingerprintId);
-                }}
-                onShowAnalysis={() => {
-                  onShowAnalysis(item.fingerprintId);
-                }}
-              />
-            ))}
-          </ul>
-          {items.length > 1 && (
-            <button type="button" className="button-link" onClick={onClear}>
-              Tout retirer
+        {masking.size === 0 && (
+          <p className="notice notice-warning">
+            Aucun masquage choisi dans la préparation : seuls les masquages automatiques sont appliqués à l’envoi.
+          </p>
+        )}
+        <p className="small-note">Masquages appliqués : {applied.join(', ')}.</p>
+        {items.length === 0 ? (
+          <p>Aucune erreur choisie.</p>
+        ) : (
+          <>
+            <ul className="send-items">
+              {items.map((item) => (
+                <SendItem
+                  key={item.fingerprintId}
+                  record={item.record}
+                  analysis={analyses.get(item.fingerprintId)}
+                  number={item.number}
+                  group={item.group}
+                  byTime={item.byTime}
+                  hasDate={hasDate}
+                  fileName={fileName}
+                  masking={masking}
+                  countIsMinimum={countIsMinimum}
+                  readText={readText}
+                  readNeighbours={readNeighbours}
+                  onRemove={() => {
+                    onRemove(item.fingerprintId);
+                  }}
+                  onShowAnalysis={() => {
+                    onShowAnalysis(item.fingerprintId);
+                  }}
+                />
+              ))}
+            </ul>
+            {items.length > 1 && (
+              <button type="button" className="button-link" onClick={onClear}>
+                Tout retirer
+              </button>
+            )}
+          </>
+        )}
+        {children}
+      </section>
+      <section className="send-bar" aria-label="Barre d’envoi">
+        <div className="send-bar-text">
+          <p className="send-bar-count">{countOf(items.length, 'erreur choisie', 'erreurs choisies')}</p>
+          <p className="small-note">
+            {provider === null
+              ? 'Choisissez un fournisseur et donnez sa clé dans les réglages du panneau « Envoi à l’IA », plus bas, pour pouvoir envoyer.'
+              : items.length === 0
+                ? 'Le bouton s’active quand une erreur est choisie : cochez « Faire expliquer cette erreur par l’IA » dans le détail d’une erreur.'
+                : `Au clic, le texte exact de chaque erreur choisie part vers ${provider.provider === 'anthropic' ? 'Anthropic (api.anthropic.com)' : `${PROVIDER_NAMES.ollama} sur cet ordinateur (localhost:11434)`}, modèle ${provider.model}. Rien n’est envoyé avant.`}
+          </p>
+          {progress !== null && (
+            <p className="hint" role="status">
+              {`Analyse ${formatCount(progress.done + 1)} sur ${formatCount(progress.total)}…`}
+            </p>
+          )}
+          {progress === null && analysed > 0 && (
+            <p className="hint" role="status">
+              {`Analyse terminée : ${formatCount(analysed)} sur ${formatCount(items.length)}.`}
+            </p>
+          )}
+        </div>
+        <div className="actions">
+          <button type="button" className="button-primary" disabled={items.length === 0 || provider === null || progress !== null} onClick={onSend}>
+            Envoyer à l’IA
+          </button>
+          {progress !== null && (
+            <button type="button" className="button-secondary" onClick={onCancelSend}>
+              Annuler
             </button>
           )}
-        </>
-      )}
-      {children}
-      <p className="small-note">
-        {provider === null
-          ? 'Choisissez un fournisseur et donnez sa clé dans les réglages ci-dessus pour pouvoir envoyer.'
-          : items.length === 0
-            ? 'Le bouton s’active quand une erreur est choisie : cochez « Faire expliquer cette erreur par l’IA » dans le détail d’une erreur.'
-            : `Au clic, le texte exact de chaque erreur choisie part vers ${provider.provider === 'anthropic' ? 'Anthropic (api.anthropic.com)' : `${PROVIDER_NAMES.ollama} sur cet ordinateur (localhost:11434)`}, modèle ${provider.model}. Rien n’est envoyé avant.`}
-      </p>
-      <div className="actions">
-        <button type="button" className="button-primary" disabled={items.length === 0 || provider === null || progress !== null} onClick={onSend}>
-          Envoyer à l’IA
-        </button>
-        {progress !== null && (
-          <button type="button" className="button-secondary" onClick={onCancelSend}>
-            Annuler
-          </button>
-        )}
-      </div>
-      {progress !== null && (
-        <p className="hint" role="status">
-          {`Analyse ${formatCount(progress.done + 1)} sur ${formatCount(progress.total)}…`}
-        </p>
-      )}
-      {progress === null && analysed > 0 && (
-        <p className="hint" role="status">
-          {`Analyse terminée : ${formatCount(analysed)} sur ${formatCount(items.length)}.`}
-        </p>
-      )}
-    </section>
+        </div>
+      </section>
+    </>
   );
 }

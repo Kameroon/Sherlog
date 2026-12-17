@@ -2,6 +2,11 @@
  * Application styles, on top of the shared tokens and base styles of /login/base.css (loaded from index.html).
  * Styles live in classes only: the Content-Security-Policy forbids inline styles (no 'unsafe-inline').
  */
+/* Room under what is scrolled into view for the sticky sending bar (see .send-bar). */
+html {
+  scroll-padding-bottom: 7rem;
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -67,7 +72,7 @@
 }
 
 .content {
-  width: min(100% - 4rem, 62rem);
+  width: min(100% - 4rem, 78rem);
   margin: 0 auto;
   padding: 3.5rem 0 6rem;
   animation: rise 0.6s ease-out both;
@@ -800,6 +805,45 @@ button:disabled {
   margin-top: var(--space-2);
 }
 
+/*
+ * The sending bar sticks to the bottom of the window while the results are on screen. The page keeps room for it
+ * (scroll-padding-bottom on html), or the element that receives the focus could end up hidden behind it (WCAG 2.2, 2.4.11).
+ */
+.send-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  padding: 0.75rem var(--space-2);
+  border: 1px solid var(--color-line);
+  border-top: 2px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.send-bar-text {
+  display: grid;
+  flex: 1 1 22rem;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.send-bar-text p {
+  margin: 0;
+}
+
+.send-bar-count {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
 .send-items {
   display: grid;
   gap: var(--space-2);
@@ -926,6 +970,24 @@ button:disabled {
   gap: var(--space-2);
   align-items: start;
   margin-top: var(--space-2);
+  /* The list and the detail share this height: the detail scrolls inside it instead of lengthening the page. */
+  --results-height: min(75vh, 46rem);
+}
+
+/* From the width of a tablet in landscape: the detail beside the list. Narrower, it stays under the list. */
+@media (min-width: 68.75rem) {
+  .results-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+
+  .results-layout .error-list {
+    max-height: var(--results-height);
+  }
+
+  .results-layout .error-detail {
+    max-height: var(--results-height);
+    overflow-y: auto;
+  }
 }
 
 .error-list {
