@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { StorageScope } from '../auth/storageScope';
 import { FolderSource } from './FolderSource';
@@ -53,10 +53,20 @@ function SourceTile({ kind, title, highlighted = false, children }: SourceTilePr
 
 /**
  * The ways to give Sherlog a log, one tile each: a file, a folder (Chrome and Edge), a file of an allowed storage account,
- * or text pasted from a terminal or Docker. Choosing only reads the beginning to recognise the format: nothing is analysed or sent.
+ * or text pasted from a terminal or Docker (its field is shown under the tiles when the user asks for it). Choosing only reads the beginning to recognise the format: nothing is analysed or sent.
  */
 export function SourcePicker({ onFile, onText, scope = null, folderDependencies, urlDependencies }: SourcePickerProps) {
+  // Kept here, not in the field: closing the block and opening it again does not lose what was pasted.
   const [text, setText] = useState('');
+  const [pasting, setPasting] = useState(false);
+  const pasteField = useRef<HTMLTextAreaElement>(null);
+  const pastePanelId = useId();
+  useEffect(() => {
+    // The user opened the block to paste at once: the field is the next thing they need.
+    if (pasting) {
+      pasteField.current?.focus();
+    }
+  }, [pasting]);
 
   return (
     <div className="source-picker">
@@ -91,35 +101,60 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
       </SourceTile>
 
       <SourceTile kind="text" title="Du texte collé">
-        <div className="field">
-          <label htmlFor="paste-input">Collez ici des logs que vous avez copiés</label>
-          <textarea
-            id="paste-input"
-            className="text-area"
-            rows={6}
-            spellCheck={false}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-          />
-        </div>
-        <Tip text="Lit le texte du champ dans ce navigateur pour que vous puissiez le préparer. Il n’est ni envoyé ni analysé à ce stade.">
+        <p className="hint">Copié depuis un terminal ou Docker.</p>
+        <Tip text="Affiche, sous les quatre blocs, le champ où coller le texte. Rien n’est lu ni envoyé avant que vous le demandiez.">
           {(describedBy) => (
             <button
               type="button"
               className="button-secondary"
+              aria-expanded={pasting}
+              aria-controls={pastePanelId}
               aria-describedby={describedBy}
-              disabled={text.trim() === ''}
               onClick={() => {
-                onText(text);
+                setPasting(!pasting);
               }}
             >
-              Lire le texte collé
+              Coller du texte
             </button>
           )}
         </Tip>
       </SourceTile>
+
+      <div id={pastePanelId} className="source-paste">
+        {pasting && (
+          <>
+            <div className="field">
+              <label htmlFor={`${pastePanelId}-field`}>Collez ici des logs que vous avez copiés</label>
+              <textarea
+                id={`${pastePanelId}-field`}
+                ref={pasteField}
+                className="text-area"
+                rows={6}
+                spellCheck={false}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                }}
+              />
+            </div>
+            <Tip text="Lit le texte du champ dans ce navigateur pour que vous puissiez le préparer. Il n’est ni envoyé ni analysé à ce stade.">
+              {(describedBy) => (
+                <button
+                  type="button"
+                  className="button-secondary"
+                  aria-describedby={describedBy}
+                  disabled={text.trim() === ''}
+                  onClick={() => {
+                    onText(text);
+                  }}
+                >
+                  Lire le texte collé
+                </button>
+              )}
+            </Tip>
+          </>
+        )}
+      </div>
     </div>
   );
 }

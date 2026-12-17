@@ -231,6 +231,29 @@ html {
   font-size: 1.25rem;
 }
 
+/* The field to paste into, under the four tiles and across their width, only once the user asked for it. */
+.source-paste {
+  grid-column: 1 / -1;
+}
+
+.source-paste:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 40rem) {
+  .source-paste:not(:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- Panels the user can fold ---- */
 
 .foldable-toggle {

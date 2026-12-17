@@ -11,20 +11,21 @@ const selectFirstError = () => {
 };
 
 describe('LogWorkspace choosing a source', () => {
-  it('should offer a file and a paste field and say that no source is loaded', () => {
+  it('should offer a file and a way to paste and say that no source is loaded', () => {
     // Act
     setup();
 
     // Assert
     expect(screen.getByText(/Aucune source de logs chargée/)).toBeInTheDocument();
     expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
-    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Analyser ce journal' })).not.toBeInTheDocument();
   });
 
   it('should not allow reading an empty paste field', () => {
     // Act
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
 
     // Assert
     expect(screen.getByRole('button', { name: 'Lire le texte collé' })).toBeDisabled();
@@ -47,6 +48,7 @@ describe('LogWorkspace choosing a source', () => {
   it('should recognise pasted text the same way and name it as pasted text', async () => {
     // Arrange
     const scanner = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     fireEvent.change(screen.getByLabelText('Collez ici des logs que vous avez copiés'), { target: { value: consoleLog } });
 
     // Act
@@ -86,6 +88,7 @@ describe('LogWorkspace choosing a source', () => {
   it('should go back to the choice and empty the paste field when the user chooses another log', async () => {
     // Arrange
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     fireEvent.change(screen.getByLabelText('Collez ici des logs que vous avez copiés'), { target: { value: consoleLog } });
     fireEvent.click(screen.getByRole('button', { name: 'Lire le texte collé' }));
     await screen.findByRole('button', { name: 'Choisir un autre journal' });
@@ -94,6 +97,8 @@ describe('LogWorkspace choosing a source', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choisir un autre journal' }));
 
     // Assert
+    expect(screen.queryByLabelText('Collez ici des logs que vous avez copiés')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toHaveValue('');
   });
 });

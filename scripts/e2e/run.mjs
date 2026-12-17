@@ -182,7 +182,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // 1. The page opens under the production CSP.
   await cdp.send('Page.navigate', { url: appUrl });
   await waitFor(`!!document.querySelector('input[type=file]')`, 'la page');
-  check('la page s’ouvre et propose un fichier et un champ de collage', await evaluate(`!!document.querySelector('#paste-input')`));
+  check('la page s’ouvre et propose un fichier et le collage de texte, dont le champ n’est pas encore affiché', (await evaluate(hasButton('Coller du texte'))) && !(await evaluate(`!!document.querySelector('textarea')`)));
   check('rien n’a pris le focus à l’ouverture', (await focused()).startsWith('BODY'), await focused());
 
   // 2. A real sample: recognised on choosing, prepared, analysed only on the click.
@@ -484,10 +484,12 @@ async function run(cdp, appUrl, dataDir, profileDir) {
 
   // 4. Pasted text with markup: shown as text, never interpreted.
   await click('Choisir un autre journal');
-  await waitFor(`!!document.querySelector('#paste-input')`, 'le champ de collage');
+  await waitFor(hasButton('Coller du texte'), 'le choix du texte collé');
+  await click('Coller du texte');
+  await waitFor(`!!document.querySelector('textarea')`, 'le champ de collage');
   const pasted = '[08:16:10 ERR] Failed <img src=x onerror=alert(1)> for john.doe@example.com from 10.0.4.17\n[08:16:11 INF] Next from 10.0.4.18\n';
   await evaluate(
-    `(() => { const field = document.querySelector('#paste-input'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(pasted)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+    `(() => { const field = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(pasted)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
   );
   await click('Lire le texte collé');
   await waitFor(hasButton('Analyser ce journal'), 'la reconnaissance du texte collé');
