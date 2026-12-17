@@ -27,6 +27,7 @@ Justifications consignées en ADR dans `docs/adr/` (pas de texte dupliqué ici ;
 - **ADR-024** L'audit bloquant de la CI porte sur les dépendances livrées (`--omit=dev`) ; l'audit complet reste disponible (`npm run audit:all`), informatif, tant qu'un avis d'outillage n'a pas de correctif publié.
 - **ADR-025** Lecture de l'export CSV du portail Log Analytics (3b, première partie).
 - **ADR-026** La v1 simple est livrée ; l'analyse reçue reste dans le détail de l'erreur et la page y mène dès la première réponse, avec « Voir l'analyse », un message d'état et une consigne dans le panneau d'envoi.
+- **ADR-027** Refonte visuelle : détail à côté de la liste (dès 1100 px), barre d'envoi collée en bas de la fenêtre, séparée du panneau ; le ton est dans l'ADR-009 (révision).
 
 ## Structure (un seul projet)
 ```

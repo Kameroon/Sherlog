@@ -39,3 +39,6 @@ Un premier essai réel avec une clé Anthropic a montré un défaut de parcours,
 ## Conséquences
 - La feuille de route garde l'étape 11 ouverte ; les critères de fin de v1 qui dépendent d'elle (historique, audit global final) restent à faire quand l'auteur le décidera.
 - Aucun changement de contrat de données, de CSP ni de dépendance.
+
+## Révision — 2026-12-17 (refonte visuelle, livraison 2)
+Les consignes ajoutées ici suivent le déplacement de l'envoi dans une barre collée en bas de la fenêtre (ADR-027) : une fois l'erreur cochée, la phrase du détail dit « cliquez sur « Envoyer à l'IA » dans la barre en bas de la page » (elle ne parle plus d'un panneau « sous la liste ») ; la consigne du bouton grisé et le message « Analyse terminée : N sur M » sont dans la barre. Le parcours vers l'analyse (focus sur le bloc d'analyse dès la première réponse, « Voir l'analyse ») est inchangé.
