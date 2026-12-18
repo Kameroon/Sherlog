@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { readSample } from './helpers/samples';
 import { BUILT_IN_PROFILES } from '../src/core/profiles';
-import { chooseFile, finish, setup, startAnalysis } from './helpers/workspace';
+import { chooseFile, finish, openTab, setup, startAnalysis } from './helpers/workspace';
 
 const realLog = readSample('real-serilog.log');
 const mixedLog = readSample('real-mixed-formats.log');
@@ -41,7 +41,7 @@ describe('LogWorkspace format of a recognised log', () => {
     await chooseFile(readSample('log-analytics-apptraces.csv'), 'export.csv');
 
     // Assert
-    expect([...document.querySelectorAll('.excerpt li .line-tag')].slice(0, 2).map((tag) => tag.textContent)).toEqual(['colonnes', 'INFORMATION']);
+    expect(document.querySelector('.excerpt li .line-tag')?.textContent).toBe('colonnes');
   });
 
   it('should say the format is the user’s choice, not a recognised one, once another is picked', async () => {
@@ -89,6 +89,7 @@ describe('LogWorkspace format of a recognised log', () => {
     // Arrange
     setup();
     await chooseFile(realLog, 'real.log');
+    openTab('Ignorer');
     fireEvent.change(screen.getByLabelText('Ignorer les entrées qui contiennent'), { target: { value: '/health' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter la règle' }));
     fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '12:00' } });
@@ -213,7 +214,7 @@ describe('LogWorkspace format of a log that was not recognised', () => {
     const big = new File(['x'], 'big.log');
     Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Act
     pickFormat(CONSOLE_FORMAT);

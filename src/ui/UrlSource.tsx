@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { ALLOWED_STORAGE_HOSTS, DownloadError, MAX_DOWNLOAD_BYTES, checkSourceUrl, downloadLog } from '../sources/urlSource';
 import { formatSize } from './format';
 import { Tip } from './Tip';
@@ -15,6 +16,8 @@ export interface UrlDependencies {
 interface UrlSourceProps extends Partial<UrlDependencies> {
   /** Gives the file that was downloaded: from there it is a file like any other (read, prepared, analysed on a click). */
   onFile: (file: File) => void;
+  /** Gives the field of the address, so that the page can put the focus there when it shows this form. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 type View =
@@ -28,7 +31,7 @@ type View =
  * only the host and the file name are shown, and the link is neither kept nor written anywhere. The file is held in
  * the memory of the page, within a limit of size, and nothing is read, analysed or sent before the user's next click.
  */
-export function UrlSource({ onFile, fetchImpl = fetch, siteOrigin = window.location.origin, maxBytes = MAX_DOWNLOAD_BYTES }: UrlSourceProps) {
+export function UrlSource({ onFile, inputRef, fetchImpl = fetch, siteOrigin = window.location.origin, maxBytes = MAX_DOWNLOAD_BYTES }: UrlSourceProps) {
   const id = useId();
   const [address, setAddress] = useState('');
   const [view, setView] = useState<View>({ status: 'idle' });
@@ -85,6 +88,7 @@ export function UrlSource({ onFile, fetchImpl = fetch, siteOrigin = window.locat
         <label htmlFor={`${id}-url`}>Adresse du fichier, avec son jeton d’accès (lien SAS en lecture seule)</label>
         <input
           id={`${id}-url`}
+          ref={inputRef}
           className="text-input"
           type="password"
           autoComplete="off"

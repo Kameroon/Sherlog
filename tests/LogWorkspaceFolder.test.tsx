@@ -44,7 +44,7 @@ describe('LogWorkspace folder source', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Lire app.log' }));
 
     // Assert
-    expect(await screen.findByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Préparation du journal' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'app.log' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analyser ce journal' })).toBeInTheDocument();
     expect(scanner.requests).toHaveLength(0);
@@ -68,6 +68,6 @@ describe('LogWorkspace folder source', () => {
 
     // Assert
     expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
-    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
   });
 });

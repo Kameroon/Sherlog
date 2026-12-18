@@ -5,11 +5,14 @@ import { errorRecord } from './helpers/fakeScanner';
 import { BUILT_IN_PROFILES } from '../src/core/profiles';
 import type { HeadRead } from '../src/sources/readHead';
 import { readSample } from './helpers/samples';
-import { chooseFile, finish, setup, startAnalysis } from './helpers/workspace';
+import { chooseFile, finish, openTab, setup, startAnalysis } from './helpers/workspace';
 
 const sample = readSample('sample.log');
 const realLog = readSample('real-serilog.log');
-const box = (label: string) => screen.getByRole('checkbox', { name: new RegExp(`^${label}`) });
+const box = (label: string) => {
+  openTab('Masquer');
+  return screen.getByRole('checkbox', { name: new RegExp(`^${label}`) });
+};
 const excerpt = (): string => document.querySelector('.excerpt')?.textContent ?? '';
 const counters = (): (string | null)[] => [...document.querySelectorAll('.counter')].map((counter) => counter.textContent);
 
@@ -20,6 +23,7 @@ describe('LogWorkspace masking tool', () => {
 
     // Act
     await chooseFile(sample, 'dated.log');
+    openTab('Masquer');
 
     // Assert
     const boxes = within(screen.getByRole('region', { name: 'Masquer les données sensibles' })).getAllByRole('checkbox');
@@ -32,6 +36,7 @@ describe('LogWorkspace masking tool', () => {
 
     // Act
     await chooseFile(sample, 'dated.log');
+    openTab('Masquer');
 
     // Assert
     const region = screen.getByRole('region', { name: 'Masquer les données sensibles' });
@@ -68,7 +73,7 @@ describe('LogWorkspace masking tool', () => {
 
     // Act
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Assert
     expect(box('Adresses e-mail').closest('li')).toHaveTextContent('1 trouvée dans le début du fichier');
@@ -142,7 +147,7 @@ describe('LogWorkspace masking tool', () => {
     // Arrange
     setup();
     await chooseFile(sample, 'dated.log');
-    const toggle = screen.getByRole('button', { name: 'Afficher le texte d’origine' });
+    const toggle = screen.getByRole('button', { name: 'Voir le texte d’origine' });
 
     // Act
     fireEvent.click(toggle);
@@ -160,7 +165,7 @@ describe('LogWorkspace masking tool', () => {
     await chooseFile(sample, 'dated.log');
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Afficher le texte d’origine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le texte d’origine' }));
 
     // Assert
     expect(screen.getByText(/reste sur cet écran/)).toBeInTheDocument();
@@ -209,7 +214,6 @@ describe('LogWorkspace masking tool', () => {
     setup();
     await chooseFile(sample, 'dated.log');
     fireEvent.click(box('Adresses IP'));
-    fireEvent.click(screen.getByRole('button', { name: 'Choisir un autre journal' }));
 
     // Act
     await chooseFile(sample, 'again.log');
@@ -240,48 +244,103 @@ describe('LogWorkspace masking tool', () => {
   });
 });
 
-describe('LogWorkspace foldable blocks', () => {
-  const folded = (title: string): boolean => screen.getByRole('button', { name: title }).getAttribute('aria-expanded') === 'false';
+describe('LogWorkspace masking cards', () => {
+  const cardOf = (label: string): HTMLElement => {
+    const card = box(label).closest('li');
+    if (card === null) {
+      throw new Error(`no card for ${label}`);
+    }
+    return card;
+  };
 
-  it.each(['Masquer les données sensibles', 'Aperçu du journal préparé'])('should fold and open the block "%s" with its arrow', async (title) => {
+  it('should draw a card as on when its rule is on, and as off when it is not', async () => {
     // Arrange
     setup();
-    await chooseFile(sample, 'dated.log');
-    expect(folded(title)).toBe(false);
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: title }));
-    const foldedOnce = folded(title);
-    fireEvent.click(screen.getByRole('button', { name: title }));
+    await chooseFile(sample, 'dated.log');
 
     // Assert
-    expect(foldedOnce).toBe(true);
-    expect(folded(title)).toBe(false);
+    expect(cardOf('Adresses e-mail')).toHaveClass('is-on');
+    expect(cardOf('Identifiants GUID')).not.toHaveClass('is-on');
   });
 
-  it('should keep the ticked masking rules when the masking block is folded and opened again', async () => {
+  it('should explain the role of each rule in its tooltip, which also describes its box', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(sample, 'dated.log');
+
+    // Assert
+    expect(within(cardOf('Adresses IP')).getByRole('tooltip')).toHaveTextContent(/Adresses IPv4 et IPv6/);
+    expect(box('Adresses IP')).toHaveAccessibleDescription(/Adresses IPv4 et IPv6/);
+    expect(box('Identifiants GUID')).toHaveAccessibleDescription(/GUID de version 1 à 8/);
+  });
+
+  it('should count the rules that are on in the tab', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(sample, 'dated.log');
+    fireEvent.click(box('Identifiants GUID'));
+
+    // Assert
+    expect(screen.getByRole('tab', { name: /^Masquer/ })).toHaveTextContent('5');
+  });
+
+  it('should keep the ticked rules when the user goes to another tab and comes back', async () => {
     // Arrange
     setup();
     await chooseFile(sample, 'dated.log');
     fireEvent.click(box('Identifiants GUID'));
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Masquer les données sensibles' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Masquer les données sensibles' }));
+    openTab('Format');
+    openTab('Masquer');
 
     // Assert
     expect((box('Identifiants GUID') as HTMLInputElement).checked).toBe(true);
   });
 
-  it('should keep the preview in the page when the masking block is folded, so that the other block does not move', async () => {
+  it('should keep the preview in the page whichever tab is shown', async () => {
     // Arrange
     setup();
     await chooseFile(sample, 'dated.log');
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Masquer les données sensibles' }));
+    openTab('Masquer');
 
     // Assert
-    expect(folded('Aperçu du journal préparé')).toBe(false);
+    expect(screen.getByRole('region', { name: 'Aperçu du journal préparé' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Lignes de l’aperçu' })).toBeVisible();
+  });
+
+  it('should keep the preview open, with no arrow to fold it', async () => {
+    // Arrange
+    setup();
+
+    // Act
+    await chooseFile(sample, 'dated.log');
+
+    // Assert
+    expect(screen.queryByRole('button', { name: 'Aperçu du journal préparé' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Aperçu du journal préparé' })).toBeInTheDocument();
+  });
+
+  it('should say whether the preview is after the settings or the original text', async () => {
+    // Arrange
+    setup();
+    await chooseFile(sample, 'dated.log');
+    const preview = within(screen.getByRole('region', { name: 'Aperçu du journal préparé' }));
+    expect(preview.getByText('après vos réglages')).toBeInTheDocument();
+
+    // Act
+    fireEvent.click(preview.getByRole('button', { name: 'Voir le texte d’origine' }));
+
+    // Assert
+    expect(preview.getByText('texte d’origine')).toBeInTheDocument();
+    expect(preview.queryByText('après vos réglages')).not.toBeInTheDocument();
   });
 });

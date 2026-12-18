@@ -11,20 +11,22 @@ const selectFirstError = () => {
 };
 
 describe('LogWorkspace choosing a source', () => {
-  it('should offer a file and a paste field and say that no source is loaded', () => {
+  it('should offer a file and a way to paste, under a title that invites to begin, with what stays on the user’s side', () => {
     // Act
     setup();
 
     // Assert
-    expect(screen.getByText(/Aucune source de logs chargée/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Prêt à enquêter/ })).toBeInTheDocument();
+    expect(screen.getByText(/Vos journaux restent dans votre navigateur/)).toBeInTheDocument();
     expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
-    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Analyser ce journal' })).not.toBeInTheDocument();
   });
 
   it('should not allow reading an empty paste field', () => {
     // Act
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
 
     // Assert
     expect(screen.getByRole('button', { name: 'Lire le texte collé' })).toBeDisabled();
@@ -47,6 +49,7 @@ describe('LogWorkspace choosing a source', () => {
   it('should recognise pasted text the same way and name it as pasted text', async () => {
     // Arrange
     const scanner = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     fireEvent.change(screen.getByLabelText('Collez ici des logs que vous avez copiés'), { target: { value: consoleLog } });
 
     // Act
@@ -83,18 +86,21 @@ describe('LogWorkspace choosing a source', () => {
     expect(screen.queryByRole('button', { name: 'Analyser ce journal' })).not.toBeInTheDocument();
   });
 
-  it('should go back to the choice and empty the paste field when the user chooses another log', async () => {
+  it('should keep the title, the four ways to give a log and what was pasted on screen once the text is read', async () => {
     // Arrange
     setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Coller du texte' }));
     fireEvent.change(screen.getByLabelText('Collez ici des logs que vous avez copiés'), { target: { value: consoleLog } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lire le texte collé' }));
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Choisir un autre journal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lire le texte collé' }));
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Assert
-    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toHaveValue('');
+    expect(screen.getByRole('heading', { level: 1, name: /Prêt à enquêter/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).slice(0, 4).map((heading) => heading.textContent)).toEqual(['Un fichier', 'Un dossier', 'Une adresse', 'Du texte collé']);
+    expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toHaveValue(consoleLog);
+    expect(screen.getByText(/Vos journaux restent dans votre navigateur/)).toBeInTheDocument();
   });
 });
 

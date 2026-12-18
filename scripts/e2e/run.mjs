@@ -145,9 +145,17 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     (await evaluate(`[...document.querySelectorAll('.counter')].map((counter) => counter.querySelector('strong').textContent + ' ' + counter.querySelector('span').textContent)`)).map(plain);
   const count = (selector) => evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
   const same = (actual, expectedList) => JSON.stringify(actual) === JSON.stringify(expectedList);
+  /** Shows a tab of the settings of the preparation (Format, Ignorer, Période, Masquer), like a click of the user. */
+  const openTab = async (name) => {
+    const found = await evaluate(`(() => { const tab = [...document.querySelectorAll('[role=tab]')].find((candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(name)})); if (!tab) return false; if (tab.getAttribute('aria-selected') !== 'true') tab.click(); return true; })()`);
+    if (!found) {
+      throw new Error(`onglet introuvable : ${name}`);
+    }
+  };
   const addRule = async (rule) => {
+    await openTab('Ignorer');
     await evaluate(
-      `(() => { const field = document.querySelector('input.text-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(rule)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+      `(() => { const field = document.querySelector('.prep-tools input.text-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(rule)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
     );
     await click('Ajouter la règle');
   };
@@ -182,8 +190,15 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // 1. The page opens under the production CSP.
   await cdp.send('Page.navigate', { url: appUrl });
   await waitFor(`!!document.querySelector('input[type=file]')`, 'la page');
-  check('la page s’ouvre et propose un fichier et un champ de collage', await evaluate(`!!document.querySelector('#paste-input')`));
+  check('la page s’ouvre et propose un fichier et le collage de texte, dont le champ n’est pas encore affiché', (await evaluate(hasButton('Coller du texte'))) && !(await evaluate(`!!document.querySelector('textarea')`)));
   check('rien n’a pris le focus à l’ouverture', (await focused()).startsWith('BODY'), await focused());
+  // The four tiles side by side on a wide window, the steps in the top bar, and what needs room closed under them.
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await sleep(200);
+  check('les quatre blocs de choix tiennent sur une ligne à 1280 px', await evaluate(`(() => { const tops = [...document.querySelectorAll('.source-tile')].map((tile) => Math.round(tile.getBoundingClientRect().top)); return tops.length === 4 && new Set(tops).size === 1; })()`));
+  check('les étapes sont dans la barre du haut, entre le logo et l’identité', await evaluate(`(() => { const bar = document.querySelector('header.topbar'); const steps = bar?.querySelector('ol.steps'); return !!steps && steps.querySelectorAll('li').length === 4 && !document.querySelector('main .steps'); })()`));
+  check('le formulaire d’adresse et le champ de collage ne sont pas à l’écran tant qu’on ne les demande pas', await evaluate(`document.querySelectorAll('.source-panel:not([hidden])').length === 0 && document.querySelector('.url-source input').getClientRects().length === 0`));
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   // 2. A real sample: recognised on choosing, prepared, analysed only on the click.
   await chooseFile(join(root, 'samples', 'real-serilog.log'));
@@ -192,6 +207,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le format du fichier réel est reconnu', formatChip.includes('Serilog'), formatChip);
   check('rien n’est analysé avant le clic', !(await evaluate(hasText('Analyse terminée'))) && !(await evaluate(`!!document.querySelector('progress')`)));
   check('le focus est sur le nom du journal', (await focused()).startsWith('H2 | real-serilog.log'), await focused());
+  check('le titre, les quatre blocs de choix et la ligne de confidentialité restent en haut pendant la préparation', await evaluate(`!!document.querySelector('.hero h1') && document.querySelectorAll('.source-tile').length === 4 && !!document.querySelector('.trust')`));
   check('la 4e étape est affichée comme pas encore disponible', await evaluate(hasText('pas encore disponible')));
   const before = await counters();
   check('les compteurs sont calculés avant l’analyse', same(before, ['21 entrées lues', '0 écartée par vos réglages', '21 prêtes à analyser']), before.join(' | '));
@@ -208,6 +224,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le panneau reste affiché avec les chiffres exacts de l’analyse', same(exact, withRule) && (await evaluate(hasText('Chiffres exacts de l’analyse'))), exact.join(' | '));
   check('le focus est sur la phrase de résultat', (await focused()).startsWith('P | Analyse terminée'), await focused());
 
+  await openTab('Ignorer');
   await click('Retirer');
   check('changer un réglage efface le résultat et le dit', !(await evaluate(hasText('Analyse terminée'))) && (await evaluate(hasText('Vous avez changé les réglages'))));
   check('le focus passe au champ des règles quand une règle est retirée', (await focused()).startsWith('INPUT'), await focused());
@@ -222,6 +239,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
 
   // 2b. A period of times of day on the real sample, still on screen after its analysis.
   check('un format sans date propose deux champs heure', await evaluate(`document.querySelectorAll('input[type=time]').length === 2`));
+  await openTab('Période');
   await setDateTime('Heure de début', '12:06');
   await setDateTime('Heure de fin', '12:06');
   check('changer la période après l’analyse efface le résultat et le dit', !(await evaluate(hasText('Analyse terminée'))) && (await evaluate(hasText('Vous avez changé les réglages'))));
@@ -236,7 +254,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('l’analyse est interdite tant que la période est invalide', (await isDisabled('Analyser ce journal')) === true);
 
   // 2c. A period of dates on a dated sample.
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix d’un journal daté');
   await chooseFile(join(root, 'samples', 'sample.log'));
   await waitFor(hasText('Format reconnu'), 'la reconnaissance du journal daté');
@@ -245,19 +262,29 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('l’aperçu remplace le mot de passe et l’adresse e-mail par leurs étiquettes', excerpt.includes('Password=[SECRET]') && excerpt.includes('[EMAIL]') && !excerpt.includes('S3cr3t!') && !excerpt.includes('john.doe@example.com'), excerpt.slice(0, 120));
   check('le compteur annonce 2 données masquées', (await counters()).some((counter) => counter === '2 données masquées'), (await counters()).join(' | '));
   check('le GUID n’est masqué que sur option : l’aperçu le garde', excerpt.includes('7f3c9a52-1b6e-4a0d-9b8e-2d5c1a6e44f1'));
-  await click('Afficher le texte d’origine');
+  await click('Voir le texte d’origine');
   check('le texte d’origine s’affiche sur demande', (await text('.excerpt')).includes('Password=S3cr3t!'));
-  await click('Afficher le texte d’origine');
-  // 2d bis. The two big blocks fold: the content really leaves the page (the `hidden` attribute must not be overridden by the CSS).
+  await click('Voir le texte d’origine');
+  // 2d bis. The settings are in tabs: one tool on screen, the others really out of the page (the `hidden` attribute must not be overridden by the CSS).
   const shown = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).getClientRects().length > 0`);
-  check('les deux blocs sont ouverts au départ', (await shown('.mask-rules')) && (await shown('.excerpt-scroll')));
-  await click('Masquer les données sensibles');
-  await click('Aperçu du journal préparé');
-  check('les flèches replient le masquage et l’aperçu : leur contenu quitte la page', !(await shown('.mask-rules')) && !(await shown('.excerpt-scroll')));
-  check('un bloc replié le dit à l’écran (aria-expanded=false)', (await evaluate(`document.querySelectorAll('.foldable-toggle[aria-expanded="false"]').length`)) === 2);
-  await click('Masquer les données sensibles');
-  await click('Aperçu du journal préparé');
-  check('les flèches rouvrent les deux blocs', (await shown('.mask-rules')) && (await shown('.excerpt-scroll')));
+  check('au départ, seul l’onglet Format est à l’écran', (await shown('select')) && !(await shown('.mask-rules')) && !(await shown('input[type=datetime-local]')));
+  await openTab('Masquer');
+  check('l’onglet Masquer montre les six règles en cartes et cache le Format', (await shown('.mask-rules')) && (await count('.mask-card')) === 6 && (await count('.tabpanel:not([hidden]) select')) === 0);
+  check('l’onglet Masquer dit combien de règles sont actives', (await evaluate(`[...document.querySelectorAll('[role=tab]')].find((tab) => tab.textContent.startsWith('Masquer')).textContent`)).includes('4'));
+  // A tooltip comes with the pointer on a card, and goes with it.
+  const guidCard = `[...document.querySelectorAll('.mask-card')].find((card) => card.textContent.includes('GUID'))`;
+  const tooltipState = () => evaluate(`getComputedStyle(${guidCard}.querySelector('[role=tooltip]')).visibility`);
+  check('l’infobulle d’une carte est cachée tant que le pointeur n’y est pas', (await tooltipState()) === 'hidden');
+  await evaluate(`${guidCard}.scrollIntoView({ block: 'center' })`);
+  const { x, y } = await evaluate(`(() => { const r = ${guidCard}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await sleep(300);
+  check('au passage du pointeur sur une carte, son infobulle explique la règle', (await tooltipState()) === 'visible' && (await evaluate(`${guidCard}.querySelector('[role=tooltip]').textContent.length > 20`)));
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await openTab('Format');
+  // The preview is always open: whichever tab is shown, its lines are on screen, and there is no arrow to fold it.
+  check('l’aperçu est ouvert, sans flèche pour le replier', (await shown('.excerpt-scroll')) && !(await evaluate(hasButton('Aperçu du journal préparé'))));
+  check('la page ne défile pas de côté : aucune infobulle ne dépasse de la fenêtre', await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), await evaluate(`document.documentElement.scrollWidth + ' > ' + window.innerWidth`));
   check('un format avec date propose des champs date et heure', await evaluate(`!!document.querySelector('input[type=datetime-local]')`) && !(await evaluate(`!!document.querySelector('input[type=time]')`)));
   await setDateTime('Début (date et heure)', '2026-11-04T08:16');
   await setDateTime('Fin (date et heure)', '2026-11-04T08:16');
@@ -268,7 +295,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('avec la période datée, l’analyse trouve 1 erreur', (await text('.result-sentence')) === '14 entrées lues, 1 erreur (1 distincte).', await text('.result-sentence'));
 
   // 2d. Another format picked by hand: on a log that is not recognised, and on one that is.
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix du journal à formats mélangés');
   await chooseFile(join(root, 'samples', 'real-mixed-formats.log'));
   await waitFor(hasText('Format non reconnu'), 'le refus de reconnaître le journal à formats mélangés');
@@ -286,8 +312,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('changer le format après l’analyse efface le résultat', !(await evaluate(hasText('Analyse terminée'))) && (await evaluate(hasText('Vous avez changé les réglages'))));
   const mixedAsFile = await counters();
   check('avec le format fichier, l’extrait mêlé se lit autrement : 2 entrées, 2 lignes avant la première en-tête', mixedAsFile[0] === '2 entrées lues' && (await evaluate(hasText('2 lignes au début du fichier n’ont ni date ni niveau'))), mixedAsFile.join(' | '));
-
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix du journal console');
   await chooseFile(join(root, 'samples', 'real-serilog.log'));
   await waitFor(hasText('Format reconnu'), 'la reconnaissance du journal console');
@@ -297,16 +321,15 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le bon format rend l’analyse possible', (await isDisabled('Analyser ce journal')) === false && (await evaluate(hasText('Format reconnu : Serilog console (sans date)'))));
 
   // 2e. A CSV export of the Log Analytics portal (step 3b): recognised by its column names, read record by record.
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix de l’export CSV');
   await chooseFile(join(root, 'samples', 'log-analytics-apptraces.csv'));
   await waitFor(hasText('Format reconnu'), 'la reconnaissance de l’export CSV');
   check('l’export CSV est reconnu par ses colonnes', await evaluate(hasText('Format reconnu : Export CSV Log Analytics / Application Insights')));
   // A text that wraps gives one rectangle per line it is drawn on.
-  const tagLineCount = await evaluate(
-    `(() => { const tag = [...document.querySelectorAll('.excerpt .line-tag')].find((candidate) => candidate.textContent === 'INFORMATION'); const range = document.createRange(); range.selectNodeContents(tag); return range.getClientRects().length; })()`,
+  const tagLines = await evaluate(
+    `[...document.querySelectorAll('.excerpt .line-tag')].filter((tag) => tag.textContent !== '').map((tag) => { const range = document.createRange(); range.selectNodeContents(tag); return tag.textContent + ':' + range.getClientRects().length; })`,
   );
-  check('dans l’aperçu, le niveau INFORMATION tient sur une ligne et la ligne des noms est dite « colonnes »', tagLineCount === 1 && (await text('.excerpt .line-tag')) === 'colonnes', `${tagLineCount} ligne(s)`);
+  check('dans l’aperçu, chaque étiquette tient sur une ligne et la ligne des noms est dite « colonnes »', tagLines.length > 0 && tagLines.every((tag) => tag.endsWith(':1')) && (await text('.excerpt .line-tag')) === 'colonnes', tagLines.join(' '));
   const exported = await counters();
   check('l’aperçu compte une entrée par ligne de l’export, messages sur plusieurs lignes compris', same(exported, ['8 entrées lues', '0 écartée par vos réglages', '8 prêtes à analyser']), exported.join(' | '));
   check('un export daté propose des champs date et heure', await evaluate(`!!document.querySelector('input[type=datetime-local]')`));
@@ -320,7 +343,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // 3. A big generated file: progress, cancelling, the exact result.
   const big = join(dataDir, 'big.log');
   const expected = await generateLog(big, BIG_LOG_MEGABYTES);
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix d’un autre journal');
   await chooseFile(big);
   await waitFor(hasButton('Analyser ce journal'), 'la reconnaissance du gros fichier');
@@ -397,7 +419,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // 3b. More errors than are recorded: every one of the 100 000 first is in the list, the page holds a fraction of them.
   const many = join(dataDir, 'many-errors.log');
   const manyExpected = await generateLog(many, MANY_ERRORS_MEGABYTES, 'errors');
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le choix du fichier de nombreuses erreurs');
   await chooseFile(many);
   await waitFor(hasButton('Analyser ce journal'), 'la reconnaissance du fichier de nombreuses erreurs');
@@ -483,11 +504,12 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   await waitFor(`Number(document.querySelector('[role=listbox] [role=option]')?.getAttribute('aria-setsize')) === ${manySetSize}`, 'la liste entière sans filtre de statut');
 
   // 4. Pasted text with markup: shown as text, never interpreted.
-  await click('Choisir un autre journal');
-  await waitFor(`!!document.querySelector('#paste-input')`, 'le champ de collage');
+  await waitFor(hasButton('Coller du texte'), 'le choix du texte collé');
+  await click('Coller du texte');
+  await waitFor(`!!document.querySelector('textarea')`, 'le champ de collage');
   const pasted = '[08:16:10 ERR] Failed <img src=x onerror=alert(1)> for john.doe@example.com from 10.0.4.17\n[08:16:11 INF] Next from 10.0.4.18\n';
   await evaluate(
-    `(() => { const field = document.querySelector('#paste-input'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(pasted)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+    `(() => { const field = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(pasted)}); field.dispatchEvent(new Event('input', { bubbles: true })); })()`,
   );
   await click('Lire le texte collé');
   await waitFor(hasButton('Analyser ce journal'), 'la reconnaissance du texte collé');
@@ -702,7 +724,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // 9. The folder source (10a). The dialog of the browser cannot be driven, so the picker is replaced by one that gives
   // a REAL folder handle: the origin-private folder of Chrome, with real files. What follows the dialog is real: listing,
   // one level, the keeping of the handle in IndexedDB (structured clone), its reading after a reload, forgetting it.
-  await click('Choisir un autre journal');
   await waitFor(`!!document.querySelector('input[type=file]')`, 'le retour au choix de la source');
   const consoleSample = readFileSync(join(root, 'samples', 'serilog-console.log'), 'utf8');
   await evaluate(`(async () => {
@@ -738,6 +759,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le dossier est demandé en lecture seule', (await evaluate(`JSON.stringify(window.__pickerCalls[0])`)).includes('"mode":"read"') && !(await evaluate(`JSON.stringify(window.__pickerCalls)`)).includes('readwrite'));
   check('les fichiers du dossier sont listés, pas le sous-dossier', same([...folderNames].sort(), ['notes.txt', 'serilog-console.log']), folderNames.join(' | '));
   check('l’écran dit qu’un seul niveau est lu', await evaluate(hasText('Un seul niveau est lu')));
+  await waitFor(hasText('Dossier retenu : e2e-logs'), 'le dossier retenu et dit à l’écran');
   check('le dossier est retenu et l’écran le dit', await evaluate(hasText('Dossier retenu : e2e-logs')));
   const keptKeys = await evaluate(`new Promise((resolve, reject) => { const request = indexedDB.open('sherlog'); request.onerror = () => reject(new Error('indexedDB')); request.onsuccess = () => { const keys = request.result.transaction('folders').objectStore('folders').getAllKeys(); keys.onsuccess = () => { request.result.close(); resolve(keys.result); }; }; })`);
   check('le dossier est retenu dans IndexedDB, sous le nom de l’identité de l’utilisateur', keptKeys.length === 1 && keptKeys[0].startsWith('folder:') && keptKeys[0].length > 'folder:'.length, JSON.stringify(keptKeys));
@@ -752,7 +774,6 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   await waitFor(hasText('Format reconnu'), 'la préparation du fichier du dossier');
   check('le fichier choisi dans le dossier est lu comme un fichier choisi à la main, sans rien analyser', (await evaluate(hasText('Analyser ce journal'))) && !(await evaluate(hasText('Analyse terminée'))) && !(await evaluate(`!!document.querySelector('progress')`)));
   check('le focus est sur le nom du journal', (await focused()).startsWith('H2 | serilog-console.log'), await focused());
-  await click('Choisir un autre journal');
   await waitFor(hasText('Dossier retenu : e2e-logs'), 'le retour au choix avec le dossier retenu');
   await click('Oublier ce dossier');
   await waitFor(`!document.body.innerText.includes('Dossier retenu : e2e-logs')`, 'l’oubli du dossier');
@@ -792,11 +813,25 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     evaluate(
       `document.body.innerText.includes(${JSON.stringify(sasSecret)}) || location.href.includes(${JSON.stringify(sasSecret)}) || document.title.includes(${JSON.stringify(sasSecret)}) || JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]).includes(${JSON.stringify(sasSecret)})`,
     );
+  // The block stays open from one step to the next: clicking its button again would close it.
+  const openAddress = async () => {
+    if (await evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('Saisir l’adresse')).getAttribute('aria-expanded') === 'false'`)) {
+      await click('Saisir l’adresse');
+    }
+  };
+  // A log that was prepared stays on screen under the tiles: a test of what a download does starts from a page with none.
+  const freshPage = async () => {
+    // The old document is still there when the reload returns: wait until it is gone, or the next steps would act on it.
+    await evaluate(`window.__beforeReload = true`);
+    await cdp.send('Page.reload');
+    await waitFor(`window.__beforeReload === undefined && !!document.querySelector('input[type=file]')`, 'la page rechargée');
+    await openAddress();
+  };
   const downloadClick = () => click('Télécharger et lire ce journal');
   const waitForAlert = (needle, label) => waitFor(`(document.querySelector('.url-source [role=alert]')?.textContent ?? '').includes(${JSON.stringify(needle)})`, label);
   const providerCallsBefore = providerRequests.length;
-  await click('Choisir un autre journal').catch(() => undefined);
-  await waitFor(`!!document.querySelector('.url-source input')`, 'la source URL');
+  await freshPage();
+  check('le formulaire d’adresse s’ouvre sous les blocs au clic, avec le focus dans son champ', await evaluate(`document.querySelector('.url-source input').getClientRects().length > 0 && document.activeElement === document.querySelector('.url-source input')`));
   check('la source URL est proposée, avec un champ masqué que le navigateur ne remplit pas', await evaluate(`(() => { const field = document.querySelector('.url-source input'); return field.type === 'password' && field.autocomplete === 'off'; })()`));
   check('elle dit quels comptes sont autorisés et jusqu’à quelle taille', (await evaluate(hasText('sherlogjournaux.blob.core.windows.net'))) && (await evaluate(hasText(`jusqu’à ${DOWNLOAD_LIMIT_MIB} Mio`))));
   check('le bouton est inactif tant qu’aucune adresse n’est saisie', (await isDisabled('Télécharger et lire ce journal')) === true);
@@ -819,36 +854,35 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   const fetchedHeaders = Object.fromEntries(Object.entries(fetched?.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
   check('une seule requête GET est partie, vers l’adresse saisie, sous la CSP de production', storageRequests.length === 1 && fetched?.method === 'GET' && fetched?.url === sasFor('app.log'), JSON.stringify(storageRequests.map((request) => request.method + ' ' + request.url.split('?')[0])));
   check('la requête ne porte ni cookie, ni référent, ni en-tête d’authentification', fetchedHeaders['cookie'] === undefined && fetchedHeaders['referer'] === undefined && fetchedHeaders['authorization'] === undefined, Object.keys(fetchedHeaders).join(','));
-  check('le fichier téléchargé est préparé comme un fichier choisi à la main, sans rien analyser', (await evaluate(hasText('Analyser ce journal'))) && !(await evaluate(hasText('Analyse terminée'))) && (await text('h2')).includes('app.log'));
+  check('le fichier téléchargé est préparé comme un fichier choisi à la main, sans rien analyser', (await evaluate(hasText('Analyser ce journal'))) && !(await evaluate(hasText('Analyse terminée'))) && (await text('.detected h2')).includes('app.log'));
   check('le jeton n’est ni à l’écran, ni dans l’adresse de la page, ni dans un stockage', !(await secretSeen()));
   check('le téléchargement n’a rien écrit dans la console et n’a rien envoyé à un fournisseur', problems.length === problemsBeforeDownload && providerRequests.length === providerCallsBefore, problems.slice(problemsBeforeDownload).join(' ; '));
-  // The settings of the preparation side by side: the longest format name ("Serilog console (sans date)") must shrink to
-  // its card, not widen it under the next one. The narrowest card is just before the grid drops a column, so a range
-  // of screen widths is tried rather than one.
+  // The settings of the preparation, tab by tab: the longest format name ("Serilog console (sans date)") must shrink to its
+  // panel, not widen it. A range of screen widths is tried rather than one, since a panel is narrowest just before a
+  // layout changes.
   const overflowAt = [];
-  let sideBySide = 0;
-  for (let width = 700; width <= 1600; width += 10) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    const layout = await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
-      const cards = [...document.querySelectorAll('.prep-tools > .panel')];
-      const columns = getComputedStyle(document.querySelector('.prep-tools')).gridTemplateColumns.split(' ').length;
-      const outside = cards.flatMap((card) => {
-        const right = card.getBoundingClientRect().right;
-        // A tooltip floats over the page by design: it is not content of the card.
-        return [...card.querySelectorAll('*')].filter((element) => !element.closest('.tooltip') && element.getBoundingClientRect().right > right + 0.5).map((element) => card.querySelector('h2').textContent + ' > ' + element.tagName.toLowerCase() + (element.className ? '.' + element.className : ''));
-      });
-      resolve({ columns, outside });
-    })))`);
-    sideBySide += layout.columns > 1 ? 1 : 0;
-    if (layout.outside.length > 0) {
-      overflowAt.push(`${width} px (${layout.columns} colonnes) : ${[...new Set(layout.outside)].slice(0, 3).join(', ')}`);
+  for (const tab of ['Format', 'Ignorer', 'Période', 'Masquer']) {
+    await openTab(tab);
+    for (let width = 700; width <= 1600; width += 10) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      const outside = await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const cards = [...document.querySelectorAll('.prep-tools .tabpanel:not([hidden]) > .panel')];
+        resolve(cards.flatMap((card) => {
+          const right = card.getBoundingClientRect().right;
+          // A tooltip floats over the page by design: it is not content of the card.
+          return [...card.querySelectorAll('*')].filter((element) => !element.closest('.tooltip') && element.getBoundingClientRect().right > right + 0.5).map((element) => card.querySelector('h2').textContent + ' > ' + element.tagName.toLowerCase() + (element.className ? '.' + element.className : ''));
+        }));
+      })))`);
+      if (outside.length > 0) {
+        overflowAt.push(`${tab}, ${width} px : ${[...new Set(outside)].slice(0, 3).join(', ')}`);
+      }
     }
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
-  check('les réglages de la préparation, côte à côte ou non, ne dépassent jamais de leur carte, pas même la liste des formats', sideBySide > 0 && overflowAt.length === 0, overflowAt.slice(0, 4).join(' | '));
-  await click('Choisir un autre journal');
+  check('les réglages de la préparation, dans chaque onglet et à toute largeur, ne dépassent jamais de leur carte, pas même la liste des formats', overflowAt.length === 0, overflowAt.slice(0, 4).join(' | '));
   await waitFor(`!!document.querySelector('.url-source input')`, 'le retour au choix de la source');
-  check('de retour au choix, le champ de l’adresse est vide', (await evaluate(`document.querySelector('.url-source input').value`)) === '');
+  check('le journal téléchargé est préparé et le champ de l’adresse est vide : le jeton n’est pas gardé', (await evaluate(`document.querySelector('.url-source input').value`)) === '');
+  await freshPage();
 
   await setDateTime(urlLabel, sasFor('expired.log'));
   await downloadClick();
@@ -874,7 +908,8 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   // by a stream that makes the file as it is read, 64 KiB at a time, so that what is measured is what the page does with it:
   // keeping it in a Blob, recognising its format, then reading it all in the worker. `E2E_DOWNLOAD_MEGABYTES=64,256,512`
   // measures other sizes; the Chrome memory is read on Windows only (the working set of the processes of this browser).
-  await evaluate(`(() => {
+  // The replacement lives in the page: a reload drops it, so it is installed again after each one.
+  const installGeneratedFetch = () => evaluate(`(() => {
     const realFetch = window.fetch;
     const line = new TextEncoder().encode('[08:00:00 INF] Request handled in 12 ms\\n'.repeat(1600));
     window.__generated = { megabytes: 1, announce: true };
@@ -892,6 +927,10 @@ async function run(cdp, appUrl, dataDir, profileDir) {
       return Promise.resolve(new Response(body, { status: 200, headers: announce ? { 'content-length': String(total) } : {} }));
     };
   })()`);
+  const freshGeneratingPage = async () => {
+    await freshPage();
+    await installGeneratedFetch();
+  };
   const generate = (megabytes, announce = true) => evaluate(`window.__generated = { megabytes: ${megabytes}, announce: ${announce} }`);
   const beginDownload = async () => {
     await setDateTime(urlLabel, sasFor('generated.log'));
@@ -910,6 +949,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     });
   const sizes = (process.env.E2E_DOWNLOAD_MEGABYTES ?? '64').split(',').map(Number);
   for (const megabytes of sizes) {
+    await freshGeneratingPage();
     await generate(megabytes);
     const baseline = await chromeMemory();
     let peak = baseline ?? 0;
@@ -936,12 +976,12 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     await sampler;
     metrics[`download${megabytes}MiB`] = { downloaded, downloadMs, analyseMs, jsHeapPeakMiB: Math.round(heap), chromeGrowthMiB: baseline === null ? null : Math.round(peak - baseline) };
     check(`un fichier de ${megabytes} Mio est téléchargé puis préparé${megabytes <= DOWNLOAD_LIMIT_MIB ? ' et analysé' : ''}, ou refusé en le disant au-delà de la limite`, megabytes <= DOWNLOAD_LIMIT_MIB ? downloaded && analyseMs !== null : !downloaded && (await evaluate(hasText('limite'))), JSON.stringify(metrics[`download${megabytes}MiB`]));
-    await click('Choisir un autre journal').catch(() => undefined);
     await waitFor(`!!document.querySelector('.url-source input')`, 'le retour au choix de la source');
   }
 
   // Past the limit: a file announced larger is refused before it is read; one that says nothing about its size, or says less
   // than it is, is cut off as the limit is passed. Nothing is kept in either case.
+  await freshGeneratingPage();
   await generate(DOWNLOAD_LIMIT_MIB * 2);
   let refusalStart = performance.now();
   await beginDownload();

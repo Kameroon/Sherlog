@@ -5,47 +5,53 @@
  * pages need it, and the application loads it from here too (its own bundle is served to invited users only).
  * Styles are classes only: the Content-Security-Policy forbids inline styles (no 'unsafe-inline').
  *
- * Light and dark follow the operating system. Contrast measured against WCAG AA:
- *   light: text 16.7:1, muted 7.1:1, accent 5.5:1 (white on accent 5.9:1), control border 4.4:1
- *   dark:  text 16.0:1, muted 7.7:1, accent 8.0:1 (dark on accent 8.8:1), control border 3.5:1
- * Surfaces of the error list (step 5), text on each:
- *   light: error-surface  text 15.7:1, muted 6.7:1, error 5.5:1
- *          selected       text 15.1:1, muted 6.4:1, accent 5.0:1
- *          badge          text 14.5:1, muted 6.2:1
- *   dark:  error-surface  text 14.3:1, muted 7.5:1, error 6.3:1
- *          selected       text 11.1:1, muted 5.9:1, accent 6.1:1
- *          badge          text 10.9:1, muted 5.7:1
+ * Warm paper in light, warm dark brown in dark; both follow the operating system. Headings use a serif of the
+ * system (no font file: the policy allows none from outside). Contrast measured against WCAG AA, and kept by
+ * tests/contrast.test.ts, which reads this file:
+ *   light: text 16.7:1 on surface (14.9:1 on page), muted 7.5:1 (6.7:1), accent 5.8:1 (white on accent 5.9:1),
+ *          control border 5.0:1 on surface
+ *          ok 6.3:1, warning 6.1:1, error 6.1:1 on surface
+ *   dark:  text 14.3:1 on surface (15.4:1 on page), muted 7.6:1 (8.2:1), accent 8.1:1 (dark on accent 8.8:1),
+ *          control border 4.5:1 on surface
+ *          ok 9.0:1, warning 10.4:1, error 6.4:1 on surface
+ * Surfaces of the error list, text on each:
+ *   light: error-surface  text 14.7:1, muted 6.6:1, error 5.4:1
+ *          selected       text 14.4:1, muted 6.5:1, accent 5.0:1
+ *          badge          text 14.0:1, muted 6.3:1, accent 4.9:1, ok 5.3:1, warning 5.1:1
+ *   dark:  error-surface  text 13.6:1, muted 7.2:1, error 6.1:1
+ *          selected       text 11.4:1, muted 6.1:1, accent 6.5:1
+ *          badge          text 11.4:1, muted 6.1:1, accent 6.4:1, ok 7.2:1, warning 8.3:1
  * Every colour is a token defined in both themes; none is written in a style rule.
  */
 :root {
   color-scheme: light dark;
 
-  --color-bg: #f5f7fb;
-  --color-surface: #ffffff;
-  --color-surface-raised: #eef2f8;
-  --color-line: #d7deea;
-  --color-control-border: #64748b;
-  --color-ink: #0f172a;
-  --color-muted: #475569;
+  --color-bg: #f4efe4;
+  --color-surface: #fffcf5;
+  --color-surface-raised: #efe8d8;
+  --color-line: #ddd3bd;
+  --color-control-border: #776d59;
+  --color-ink: #1f1b14;
+  --color-muted: #5a5242;
   --color-accent: #0369a1;
   --color-on-accent: #ffffff;
   --color-error: #be123c;
-  --color-warning: #b45309;
-  --color-ok: #047857;
-  --color-error-surface: #fdecef;
-  --color-selected: #e0eef9;
-  --color-badge: #e2e8f0;
+  --color-warning: #9a4a07;
+  --color-ok: #046c4e;
+  --color-error-surface: #faeae6;
+  --color-selected: #e3edf3;
+  --color-badge: #efe8d8;
 
-  --glow-accent: rgb(3 105 161 / 0.1);
-  --glow-violet: rgb(124 58 237 / 0.08);
-  --grid-line: rgb(15 23 42 / 0.05);
-  --color-topbar: rgb(245 247 251 / 0.85);
-  --shadow-card: 0 24px 60px -30px rgb(15 23 42 / 0.3);
-  --shadow-accent: 0 0 2rem -0.5rem rgb(3 105 161 / 0.45);
+  --color-topbar: rgb(244 239 228 / 0.9);
+  --shadow-card: 0 1px 0 var(--color-line), 0 18px 40px -28px rgb(60 40 10 / 0.35);
+  /* The tone is flat: an accent button has no glow. The token stays because the login page uses it. */
+  --shadow-accent: none;
 
   --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
-  --radius-card: 1rem;
-  --radius-control: 0.75rem;
+  /* Headings only. The first fonts exist on macOS, Windows and most Linux desktops; Georgia is the common fallback. */
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --radius-card: 0.5rem;
+  --radius-control: 0.35rem;
   --space-1: 0.5rem;
   --space-2: 1rem;
   --space-3: 1.5rem;
@@ -56,28 +62,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0b1020;
-    --color-surface: #131a31;
-    --color-surface-raised: #1a2340;
-    --color-line: #263150;
-    --color-control-border: #66779f;
-    --color-ink: #e8ecf8;
-    --color-muted: #a3adc9;
+    --color-bg: #15120d;
+    --color-surface: #1e1a13;
+    --color-surface-raised: #272118;
+    --color-line: #3a3225;
+    --color-control-border: #8c8068;
+    --color-ink: #efe9db;
+    --color-muted: #b5ab96;
     --color-accent: #38bdf8;
     --color-on-accent: #0b1020;
     --color-error: #fb7185;
     --color-warning: #fbbf24;
     --color-ok: #34d399;
-    --color-error-surface: #2b1626;
-    --color-selected: #17324d;
-    --color-badge: #263150;
+    --color-error-surface: #2e1a17;
+    --color-selected: #1c2f3b;
+    --color-badge: #332c20;
 
-    --glow-accent: rgb(56 189 248 / 0.16);
-    --glow-violet: rgb(124 58 237 / 0.14);
-    --grid-line: rgb(255 255 255 / 0.035);
-    --color-topbar: rgb(11 16 32 / 0.8);
-    --shadow-card: 0 30px 70px -30px rgb(0 0 0 / 0.8);
-    --shadow-accent: 0 0 2rem -0.5rem rgb(56 189 248 / 0.5);
+    --color-topbar: rgb(21 18 13 / 0.9);
+    --shadow-card: 0 1px 0 var(--color-line), 0 24px 50px -28px rgb(0 0 0 / 0.7);
   }
 }
 
@@ -88,31 +90,20 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(60rem 30rem at 75% -10%, var(--glow-accent), transparent),
-    radial-gradient(40rem 25rem at 0% 100%, var(--glow-violet), transparent),
-    var(--color-bg);
+  background: var(--color-bg);
   color: var(--color-ink);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.55;
 }
 
-/* A faint grid evokes a code editor; it fades towards the edges so it never competes with the text. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 3rem 3rem;
-  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-}
-
 a {
   color: var(--color-accent);
+}
+
+h1,
+h2 {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
 }
 
 /* Keyboard users must always see where the focus is. */
@@ -125,19 +116,18 @@ button:focus-visible {
 .logo {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 1.25rem;
+  gap: 0.6rem;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
+/* The mark is drawn in the accent colour, with no plate behind it: the plate belonged to the previous tone. */
 .logo-mark {
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.5rem;
-  border-radius: 0.75rem;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-accent);
 }
 
 @keyframes rise {

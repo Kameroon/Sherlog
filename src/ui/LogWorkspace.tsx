@@ -10,6 +10,7 @@ import type { EntryPosition, EntryText } from '../sources/readEntryText';
 import type { NeighbourLines } from '../sources/readNeighbourLines';
 import { ErrorBrowser } from './ErrorBrowser';
 import { countOf, formatCount } from './format';
+import { Logo } from './Logo';
 import { PreparationScreen } from './PreparationScreen';
 import { ProviderSettings } from './ProviderSettings';
 import type { FolderDependencies } from './FolderSource';
@@ -17,7 +18,6 @@ import type { AiDependencies } from './ProviderSettings';
 import { SourcePicker } from './SourcePicker';
 import { Steps } from './Steps';
 import type { StepNumber } from './Steps';
-import { Tip } from './Tip';
 import type { UrlDependencies } from './UrlSource';
 import { useLogScan } from './useLogScan';
 import type { ScanDependencies, ScanState } from './useLogScan';
@@ -25,6 +25,8 @@ import type { ScanDependencies, ScanState } from './useLogScan';
 interface LogWorkspaceProps {
   /** Replaces the worker and the format detection; used by the tests. */
   dependencies?: Partial<ScanDependencies>;
+  /** Shown at the right of the top bar: who is signed in. */
+  identity?: ReactNode;
   /** Whose key and settings the provider panel keeps; `null` while the identity is being read. */
   storageScope?: StorageScope | null;
   /** Replaces the storage and the network of the provider panel; used by the tests. */
@@ -88,13 +90,13 @@ function stepOf(state: ScanState): StepNumber {
 }
 
 /**
- * The page's working area: choose a log, prepare it, analyse it on demand, read the errors.
- * Each stage is the user's decision; nothing is analysed or sent by itself.
+ * The page's working area and its top bar (logo, steps, identity): choose a log, prepare it, analyse it on demand, read
+ * the errors. Each stage is the user's decision; nothing is analysed or sent by itself.
  */
-export function LogWorkspace({ dependencies, storageScope = null, aiDependencies, folderDependencies, urlDependencies }: LogWorkspaceProps) {
+export function LogWorkspace({ dependencies, identity, storageScope = null, aiDependencies, folderDependencies, urlDependencies }: LogWorkspaceProps) {
   // What the settings panel says is usable to send with; the panel only exists once errors were found.
   const [provider, setProvider] = useState<ProviderChoice | null>(null);
-  const { state, chooseFile, chooseText, changePreparation, changeMasking, changeProfile, analyse, cancel, reset, readText, readNeighbours } = useLogScan(dependencies);
+  const { state, chooseFile, chooseText, changePreparation, changeMasking, changeProfile, analyse, cancel, readText, readNeighbours } = useLogScan(dependencies);
 
   // Each stage replaces the previous one, and the button that was clicked goes away: without moving the focus to the
   // new stage, a keyboard user lands on the page body. Not on the first render, which must not steal the focus, and not
@@ -115,29 +117,63 @@ export function LogWorkspace({ dependencies, storageScope = null, aiDependencies
 
   return (
     <>
-      <Steps current={stepOf(state)} />
-      <Stage
-        state={state}
-        sendSettings={<ProviderSettings scope={storageScope} onChoiceChange={setProvider} {...aiDependencies} />}
-        storageScope={storageScope}
-        folderDependencies={folderDependencies}
-        urlDependencies={urlDependencies}
-        provider={provider}
-        aiFetch={aiDependencies?.fetchImpl}
-        siteOrigin={aiDependencies?.siteOrigin}
-        setFocusTarget={setFocusTarget}
-        onFile={(file) => void chooseFile(file)}
-        onText={(text) => void chooseText(text)}
-        onPreparationChange={changePreparation}
-        onMaskingChange={changeMasking}
-        onProfileChange={changeProfile}
-        onAnalyse={analyse}
-        onCancel={cancel}
-        onReset={reset}
-        readText={readText}
-        readNeighbours={readNeighbours}
-      />
+      <header className="topbar">
+        <Logo />
+        <Steps current={stepOf(state)} />
+        {identity}
+      </header>
+      <main className="content">
+        {/* The title and the four ways to give a log stay at the top whatever the stage: another log is one click away at any time. */}
+        <Hero titleRef={state.phase === 'idle' ? setFocusTarget : undefined} />
+        <SourcePicker
+          onFile={(file) => void chooseFile(file)}
+          onText={(text) => void chooseText(text)}
+          scope={storageScope}
+          folderDependencies={folderDependencies}
+          urlDependencies={urlDependencies}
+        />
+        <Trust />
+        <Stage
+          state={state}
+          sendSettings={<ProviderSettings scope={storageScope} onChoiceChange={setProvider} {...aiDependencies} />}
+          provider={provider}
+          aiFetch={aiDependencies?.fetchImpl}
+          siteOrigin={aiDependencies?.siteOrigin}
+          setFocusTarget={setFocusTarget}
+          onPreparationChange={changePreparation}
+          onMaskingChange={changeMasking}
+          onProfileChange={changeProfile}
+          onAnalyse={analyse}
+          onCancel={cancel}
+          readText={readText}
+          readNeighbours={readNeighbours}
+        />
+      </main>
     </>
+  );
+}
+
+/** The page's title and what it does, at the top of every stage. */
+function Hero({ titleRef }: { titleRef?: (element: HTMLElement | null) => void }) {
+  return (
+    <section className="hero">
+      <h1 ref={titleRef} tabIndex={titleRef === undefined ? undefined : -1}>
+        Prêt à <span className="accent">enquêter</span>&nbsp;?
+      </h1>
+      <p>Sherlog isole les erreurs de vos journaux et vous explique chacune d’elles.</p>
+    </section>
+  );
+}
+
+/** What stays on the user's side, said where the user chooses a log. */
+function Trust() {
+  return (
+    <p className="trust">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4" />
+      </svg>
+      Vos journaux restent dans votre navigateur. Seuls des extraits masqués partent vers le fournisseur d’IA que vous choisissez.
+    </p>
   );
 }
 
@@ -145,52 +181,36 @@ interface StageProps {
   state: ScanState;
   /** The provider's settings, which go in the sending panel once errors were found. */
   sendSettings: ReactNode;
-  storageScope: StorageScope | null;
-  folderDependencies: Partial<FolderDependencies> | undefined;
-  urlDependencies: Partial<UrlDependencies> | undefined;
   /** What the user chose in those settings, once it is usable; `null` until then. */
   provider: ProviderChoice | null;
   aiFetch: typeof fetch | undefined;
   siteOrigin: string | undefined;
   setFocusTarget: (element: HTMLElement | null) => void;
-  onFile: (file: File) => void;
-  onText: (text: string) => void;
   onPreparationChange: (preparation: Preparation) => void;
   onMaskingChange: (masking: ReadonlySet<RedactionRuleId>) => void;
   onProfileChange: (profile: LogProfile) => void;
   onAnalyse: () => void;
   onCancel: () => void;
-  onReset: () => void;
   readText: (position: EntryPosition) => Promise<EntryText>;
   readNeighbours: (position: EntryPosition) => Promise<NeighbourLines>;
 }
 
-function Stage({ state, sendSettings, storageScope, folderDependencies, urlDependencies, provider, aiFetch, siteOrigin, setFocusTarget, onFile, onText, onPreparationChange, onMaskingChange, onProfileChange, onAnalyse, onCancel, onReset, readText, readNeighbours }: StageProps) {
+/** What comes under the choice of a log: the reading, the refusal, the preparation, the analysis and its results. */
+function Stage({ state, sendSettings, provider, aiFetch, siteOrigin, setFocusTarget, onPreparationChange, onMaskingChange, onProfileChange, onAnalyse, onCancel, readText, readNeighbours }: StageProps) {
   switch (state.phase) {
     case 'idle':
-      return (
-        <>
-          <p className="empty" ref={setFocusTarget} tabIndex={-1}>
-            Aucune source de logs chargée pour le moment.
-            <span className="cursor" aria-hidden="true" />
-          </p>
-          <SourcePicker onFile={onFile} onText={onText} scope={storageScope} folderDependencies={folderDependencies} urlDependencies={urlDependencies} />
-        </>
-      );
+      return null;
     case 'detecting':
       return (
-        <p className="hint" role="status" ref={setFocusTarget} tabIndex={-1}>
+        <p className="hint source-status" role="status" ref={setFocusTarget} tabIndex={-1}>
           Lecture du début du journal…
         </p>
       );
     case 'failed':
       return (
-        <>
-          <p className="notice notice-error" role="alert" ref={setFocusTarget} tabIndex={-1}>
-            {state.message}
-          </p>
-          <SourcePicker onFile={onFile} onText={onText} scope={storageScope} folderDependencies={folderDependencies} urlDependencies={urlDependencies} />
-        </>
+        <p className="notice notice-error source-status" role="alert" ref={setFocusTarget} tabIndex={-1}>
+          {state.message}
+        </p>
       );
     case 'ready':
     case 'analysed': {
@@ -200,16 +220,7 @@ function Stage({ state, sendSettings, storageScope, folderDependencies, urlDepen
             <h2 ref={setFocusTarget} tabIndex={-1}>
               {state.name}
             </h2>
-            <p className="notice notice-warning">Ce journal semble être du JSON, un format pas encore pris en charge.</p>
-            <div className="actions">
-              <Tip text="Revient au choix du journal et vide le champ de texte collé.">
-                {(describedBy) => (
-                  <button type="button" className="button-link" aria-describedby={describedBy} onClick={onReset}>
-                    Choisir un autre journal
-                  </button>
-                )}
-              </Tip>
-            </div>
+            <p className="notice notice-warning">Ce journal semble être du JSON, un format pas encore pris en charge. Choisissez un autre journal ci-dessus.</p>
           </section>
         );
       }
@@ -232,7 +243,6 @@ function Stage({ state, sendSettings, storageScope, folderDependencies, urlDepen
             result={analysed ? state.result : null}
             settingsChanged={state.phase === 'ready' && state.settingsChanged}
             onAnalyse={analysed ? undefined : onAnalyse}
-            onReset={onReset}
             titleRef={analysed ? undefined : setFocusTarget}
           />
           {analysed && (

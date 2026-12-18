@@ -59,8 +59,7 @@ type Action =
   | { readonly type: 'analysisStarted' }
   | { readonly type: 'message'; readonly message: ScanMessage }
   | { readonly type: 'cancelled' }
-  | { readonly type: 'failed'; readonly message: string }
-  | { readonly type: 'reset' };
+  | { readonly type: 'failed'; readonly message: string };
 
 function reducer(state: ScanState, action: Action): ScanState {
   switch (action.type) {
@@ -96,8 +95,6 @@ function reducer(state: ScanState, action: Action): ScanState {
     }
     case 'failed':
       return { phase: 'failed', message: action.message };
-    case 'reset':
-      return { phase: 'idle' };
   }
 }
 
@@ -207,12 +204,6 @@ export function useLogScan({ startScan = startScanWorker, readHead: read = readH
     dispatch({ type: 'cancelled' });
   }, [stopScan]);
 
-  const reset = useCallback(() => {
-    stopScan();
-    generationRef.current += 1;
-    dispatch({ type: 'reset' });
-  }, [stopScan]);
-
   // What the readers need, not the whole state: a change of the masking makes a new state, and readers that changed
   // with it would send every open detail and every « texte exact » to read the file again.
   const analysedSource = state.phase === 'analysed' ? state.source : null;
@@ -238,5 +229,5 @@ export function useLogScan({ startScan = startScanWorker, readHead: read = readH
     [analysedSource, analysedEncoding],
   );
 
-  return { state, chooseFile, chooseText, changePreparation, changeMasking, changeProfile, analyse, cancel, reset, readText, readNeighbours };
+  return { state, chooseFile, chooseText, changePreparation, changeMasking, changeProfile, analyse, cancel, readText, readNeighbours };
 }

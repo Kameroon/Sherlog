@@ -7,20 +7,8 @@ import { MAX_INPUT_CHARS } from '../src/core/sendPayload';
 import type { EntryPosition, EntryText } from '../src/sources/readEntryText';
 import type { NeighbourLines } from '../src/sources/readNeighbourLines';
 import { ErrorBrowser } from '../src/ui/ErrorBrowser';
+import { entryOf, noLines, record, rows, select } from './helpers/errorBrowser';
 
-const record = (index: number, fingerprintId: number, timestamp: string | null = `2026-11-04 08:00:${String(index).padStart(2, '0')}`): ErrorRecord => ({
-  offset: index * 100,
-  length: 90,
-  timestamp,
-  level: 'ERR',
-  message: `failure ${index}`,
-  messageCut: false,
-  lineCount: 1,
-  fingerprintId,
-});
-
-const entryOf = (position: EntryPosition): EntryText => ({ text: `entry at ${position.offset}`, cut: false });
-const noLines: NeighbourLines = { before: [], after: [], beforeLimited: false, afterLimited: false };
 
 interface Options {
   readText?: (position: EntryPosition) => Promise<EntryText>;
@@ -48,18 +36,41 @@ function show(records: readonly ErrorRecord[], options: Options = {}) {
   return { rerenderWith: (masking: ReadonlySet<RedactionRuleId>) => view.rerender(ui(masking)) };
 }
 
-const rows = () => within(screen.getByRole('listbox', { name: 'Erreurs' })).getAllByRole('option');
-const select = (row: number): void => {
-  fireEvent.click(rows()[row] as HTMLElement);
-};
 const choose = (): void => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
 };
 const panel = () => screen.getByRole('region', { name: 'Envoi à l’IA' });
+/** The bar that sticks to the bottom of the window: the count, what the click does, the button and the progress. */
+const bar = () => screen.getByRole('region', { name: 'Barre d’envoi' });
 const open = async (number: number) => {
   fireEvent.click(within(panel()).getByRole('button', { name: 'Voir le texte exact' }));
   return screen.findByLabelText(`Texte exact envoyé pour l’erreur ${number}`);
 };
+
+describe('ErrorBrowser sending bar', () => {
+  it('should count the errors chosen in the bar, from none to one', () => {
+    // Arrange
+    show([record(0, 0)]);
+    expect(within(bar()).getByText('0 erreur choisie')).toBeInTheDocument();
+
+    // Act
+    select(0);
+    choose();
+
+    // Assert
+    expect(within(bar()).getByText('1 erreur choisie')).toBeInTheDocument();
+  });
+
+  it('should keep the bar beside the panel in the results, so that it can stick to the window', () => {
+    // Act
+    show([record(0, 0)]);
+
+    // Assert: a sticky element only sticks inside its parent, which must be the whole results and not the panel.
+    expect(bar().parentElement).toBe(panel().parentElement);
+    expect(bar().parentElement).toHaveClass('error-browser');
+    expect(panel()).not.toContainElement(bar());
+  });
+});
 
 describe('ErrorBrowser choice of the errors to send', () => {
   it('should have no error chosen at first, and say that nothing is sent', () => {
@@ -68,8 +79,8 @@ describe('ErrorBrowser choice of the errors to send', () => {
 
     // Assert
     expect(within(panel()).getByText('Aucune erreur choisie.')).toBeInTheDocument();
-    expect(within(panel()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
-    expect(within(panel()).getByText(/Rien n’est envoyé avant|Choisissez un fournisseur/)).toBeInTheDocument();
+    expect(within(bar()).getByRole('button', { name: 'Envoyer à l’IA' })).toBeDisabled();
+    expect(within(bar()).getByText(/Rien n’est envoyé avant|Choisissez un fournisseur/)).toBeInTheDocument();
   });
 
   it('should offer to choose the selected error, not chosen at first', () => {
@@ -376,7 +387,7 @@ describe('ErrorBrowser text that would be sent', () => {
     show([record(0, 0)]);
 
     // Assert
-    expect(within(panel()).getByText(/Choisissez un fournisseur et donnez sa clé/)).toBeInTheDocument();
+    expect(within(bar()).getByText(/Choisissez un fournisseur et donnez sa clé/)).toBeInTheDocument();
   });
 
   it('should show what it is given between the errors chosen and the button', () => {

@@ -5,10 +5,10 @@ import { DEFAULT_ENABLED_RULES } from '../src/core/redact';
 import type { RedactionRuleId } from '../src/core/redact';
 import type { ErrorRecord } from '../src/core/scanLog';
 import type { EntryPosition, EntryText } from '../src/sources/readEntryText';
-import type { NeighbourLines } from '../src/sources/readNeighbourLines';
 import { ErrorBrowser } from '../src/ui/ErrorBrowser';
 import { anthropicEvent, eventStream, fakeFetch, jsonAnswer, textDelta } from './helpers/fakeFetch';
 import type { RecordedRequest } from './helpers/fakeFetch';
+import { entryOf, noLines, record, rows, select } from './helpers/errorBrowser';
 
 const analysis = {
   summary: 'Le paiement échoue.',
@@ -22,19 +22,6 @@ const analysis = {
 const goodAnswer = () => eventStream([textDelta(JSON.stringify(analysis)), anthropicEvent('message_stop', {})]);
 const anthropic: ProviderChoice = { provider: 'anthropic', apiKey: 'sk-ant-test-0123456789', model: 'claude-haiku-5-5' };
 
-const record = (index: number, fingerprintId: number): ErrorRecord => ({
-  offset: index * 100,
-  length: 90,
-  timestamp: `2026-11-04 08:00:${String(index).padStart(2, '0')}`,
-  level: 'ERR',
-  message: `failure ${index}`,
-  messageCut: false,
-  lineCount: 1,
-  fingerprintId,
-});
-
-const entryOf = (position: EntryPosition): EntryText => ({ text: `entry at ${position.offset}`, cut: false });
-const noLines: NeighbourLines = { before: [], after: [], beforeLimited: false, afterLimited: false };
 
 interface Options {
   provider?: ProviderChoice | null;
@@ -62,10 +49,6 @@ function show(records: readonly ErrorRecord[], options: Options = {}) {
   return { requests };
 }
 
-const rows = () => within(screen.getByRole('listbox', { name: 'Erreurs' })).getAllByRole('option');
-const select = (row: number): void => {
-  fireEvent.click(rows()[row] as HTMLElement);
-};
 const choose = (): void => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
 };
@@ -76,10 +59,12 @@ const chooseRows = (...indices: number[]): void => {
   }
 };
 const panel = () => screen.getByRole('region', { name: 'Envoi à l’IA' });
+/** The bar that sticks to the bottom of the window: the count, what the click does, the button and the progress. */
+const bar = () => screen.getByRole('region', { name: 'Barre d’envoi' });
 const send = (): void => {
-  fireEvent.click(within(panel()).getByRole('button', { name: 'Envoyer à l’IA' }));
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Envoyer à l’IA' }));
 };
-const sendButton = () => within(panel()).getByRole('button', { name: 'Envoyer à l’IA' });
+const sendButton = () => within(bar()).getByRole('button', { name: 'Envoyer à l’IA' });
 
 describe('ErrorBrowser sending to the model', () => {
   it('should not send while no error is chosen', () => {
@@ -95,7 +80,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0)]);
 
     // Assert
-    expect(within(panel()).getByText(/cochez « Faire expliquer cette erreur par l’IA » dans le détail d’une erreur/)).toBeInTheDocument();
+    expect(within(bar()).getByText(/cochez « Faire expliquer cette erreur par l’IA » dans le détail d’une erreur/)).toBeInTheDocument();
   });
 
   it('should say what happens next once the error is chosen, and not before', () => {
@@ -108,7 +93,7 @@ describe('ErrorBrowser sending to the model', () => {
     choose();
 
     // Assert
-    expect(screen.getByText(/Cette erreur sera envoyée.*Envoi à l’IA/)).toBeInTheDocument();
+    expect(screen.getByText(/Cette erreur sera envoyée : cliquez sur « Envoyer à l’IA » dans la barre en bas de la page/)).toBeInTheDocument();
   });
 
   it('should fold an error chosen in the sending panel with an arrow, and keep its buttons for when it is opened again', () => {
@@ -137,7 +122,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Assert
     expect(sendButton()).toBeDisabled();
-    expect(within(panel()).getByText(/Choisissez un fournisseur/)).toBeInTheDocument();
+    expect(within(bar()).getByText(/Choisissez un fournisseur/)).toBeInTheDocument();
   });
 
   it('should say where the text would go and with which model, before the click', () => {
@@ -149,7 +134,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Assert
     expect(sendButton()).toBeEnabled();
-    expect(within(panel()).getByText(/part vers Anthropic \(api\.anthropic\.com\), modèle claude-haiku-5-5/)).toBeInTheDocument();
+    expect(within(bar()).getByText(/part vers Anthropic \(api\.anthropic\.com\), modèle claude-haiku-5-5/)).toBeInTheDocument();
   });
 
   it('should say Ollama keeps it on the computer', () => {
@@ -160,7 +145,7 @@ describe('ErrorBrowser sending to the model', () => {
     chooseRows(0);
 
     // Assert
-    expect(within(panel()).getByText(/Ollama sur cet ordinateur \(localhost:11434\), modèle llama3:8b/)).toBeInTheDocument();
+    expect(within(bar()).getByText(/Ollama sur cet ordinateur \(localhost:11434\), modèle llama3:8b/)).toBeInTheDocument();
   });
 
   it('should send nothing by choosing errors, only on the click', () => {
@@ -240,7 +225,7 @@ describe('ErrorBrowser sending to the model', () => {
     await waitFor(() => {
       expect(requests).toHaveLength(1);
     });
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Annuler' }));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Annuler' }));
 
     // Act
     release(goodAnswer());
@@ -260,7 +245,7 @@ describe('ErrorBrowser sending to the model', () => {
     const { requests } = show([record(0, 0)], { readText: () => reading });
     chooseRows(0);
     send();
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Annuler' }));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Annuler' }));
 
     // Act
     release({ text: 'entry', cut: false });
@@ -313,7 +298,7 @@ describe('ErrorBrowser sending to the model', () => {
     send();
 
     // Assert
-    expect(await within(panel()).findByText('Analyse terminée : 2 sur 2.')).toHaveAttribute('role', 'status');
+    expect(await within(bar()).findByText('Analyse terminée : 2 sur 2.')).toHaveAttribute('role', 'status');
   });
 
   it('should not say the analysis is done while one of the errors is still being analysed', async () => {
@@ -328,8 +313,8 @@ describe('ErrorBrowser sending to the model', () => {
     // Assert
     await within(panel()).findByRole('button', { name: 'Voir l’analyse de l’erreur 1' });
     expect(requests).toHaveLength(2);
-    expect(within(panel()).queryByText(/Analyse terminée/)).not.toBeInTheDocument();
-    expect(within(panel()).getByRole('status')).toHaveTextContent('Analyse 2 sur 2…');
+    expect(within(bar()).queryByText(/Analyse terminée/)).not.toBeInTheDocument();
+    expect(within(bar()).getByRole('status')).toHaveTextContent('Analyse 2 sur 2…');
   });
 
   it('should take the user to the analysis when the first answer comes, without another click', async () => {
@@ -354,7 +339,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await within(panel()).findByText('Analyse terminée : 2 sur 2.');
+    await within(bar()).findByText('Analyse terminée : 2 sur 2.');
 
     // Assert
     expect(screen.getByRole('heading', { name: 'Détail de l’erreur 1' })).toBeInTheDocument();
@@ -365,7 +350,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 1)]);
     chooseRows(0, 1);
     send();
-    await within(panel()).findByText('Analyse terminée : 2 sur 2.');
+    await within(bar()).findByText('Analyse terminée : 2 sur 2.');
 
     // Act
     fireEvent.click(within(panel()).getByRole('button', { name: 'Voir l’analyse de l’erreur 2' }));
@@ -388,7 +373,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Assert
     expect(within(panel()).queryByRole('button', { name: /Voir l’analyse/ })).not.toBeInTheDocument();
-    expect(within(panel()).queryByText(/Analyse terminée/)).not.toBeInTheDocument();
+    expect(within(bar()).queryByText(/Analyse terminée/)).not.toBeInTheDocument();
   });
 
   it('should not take the focus to the analysis when the user only selects an analysed error', async () => {
@@ -396,7 +381,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 1)]);
     chooseRows(0);
     send();
-    await within(panel()).findByText('Analyse terminée : 1 sur 1.');
+    await within(bar()).findByText('Analyse terminée : 1 sur 1.');
 
     // Act
     select(1);
@@ -484,7 +469,7 @@ describe('ErrorBrowser sending to the model', () => {
     send();
 
     // Assert
-    expect(await within(panel()).findByRole('status')).toHaveTextContent(/Analyse 1 sur 1/);
+    expect(await within(bar()).findByRole('status')).toHaveTextContent(/Analyse 1 sur 1/);
     expect(sendButton()).toBeDisabled();
     release(goodAnswer());
     await screen.findByText('Le paiement échoue.');
@@ -506,6 +491,20 @@ describe('ErrorBrowser sending to the model', () => {
     });
     expect(requests).toHaveLength(1);
     expect(rows()[0]).not.toHaveTextContent('Analysé');
+  });
+
+  it('should say why it failed in the sending bar, which stays on screen, and not only further down', async () => {
+    // Arrange
+    show([record(0, 0)], { answer: () => jsonAnswer({ error: { message: 'invalid x-api-key' } }, 401) });
+    chooseRows(0);
+
+    // Act
+    send();
+
+    // Assert
+    await waitFor(() => {
+      expect(bar()).toHaveTextContent(/L’analyse a échoué : La clé est refusée par Anthropic/);
+    });
   });
 
   it('should never show the key in what it says of a failure', async () => {
@@ -562,7 +561,7 @@ describe('ErrorBrowser sending to the model', () => {
     });
 
     // Act
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Annuler' }));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Annuler' }));
 
     // Assert
     await waitFor(() => {

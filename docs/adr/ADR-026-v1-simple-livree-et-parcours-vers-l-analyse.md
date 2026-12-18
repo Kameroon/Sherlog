@@ -10,7 +10,7 @@ Un premier essai réel avec une clé Anthropic a montré un défaut de parcours,
 
 ## Décision
 - **La v1 est l'application telle qu'elle est en production.** Le reste est reporté, sans être abandonné :
-  - étape 11 : historique local, export et import ;
+  - étape 11 : historique local, export et import (commencée sur la branche locale `feat/etape-11` : ADR-022, T1 et début de T2, non fusionnés) ;
   - étape 3b, suite : Serilog compact et JSON de l'API Application Insights (en attente d'un échantillon réel) ;
   - étape 10c : Azure Monitor direct (bloqué, ADR-020).
 - **L'analyse reste dans le détail de l'erreur**, à côté de son statut, de ses lignes voisines et du chat qui s'ouvre après elle. La déplacer sous le panneau d'envoi l'éloignerait de son contexte et la repousserait sous les réglages de la clé.
@@ -39,3 +39,6 @@ Un premier essai réel avec une clé Anthropic a montré un défaut de parcours,
 ## Conséquences
 - La feuille de route garde l'étape 11 ouverte ; les critères de fin de v1 qui dépendent d'elle (historique, audit global final) restent à faire quand l'auteur le décidera.
 - Aucun changement de contrat de données, de CSP ni de dépendance.
+
+## Révision — 2026-12-17 (refonte visuelle, livraison 2)
+Les consignes ajoutées ici suivent le déplacement de l'envoi dans une barre collée en bas de la fenêtre (ADR-027) : une fois l'erreur cochée, la phrase du détail dit « cliquez sur « Envoyer à l'IA » dans la barre en bas de la page » (elle ne parle plus d'un panneau « sous la liste ») ; la consigne du bouton grisé et le message « Analyse terminée : N sur M » sont dans la barre. Le parcours vers l'analyse (focus sur le bloc d'analyse dès la première réponse, « Voir l'analyse ») est inchangé.

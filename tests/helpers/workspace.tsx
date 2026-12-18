@@ -15,7 +15,7 @@ export function setup(dependencies: Partial<ScanDependencies> = {}) {
 /** Chooses a file through the real input and waits until the format is recognised (or refused). */
 export const chooseFile = async (text: string, name = 'app.log') => {
   fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [new File([text], name)] } });
-  await screen.findByRole('button', { name: 'Choisir un autre journal' });
+  await screen.findByRole('heading', { level: 2, name });
 };
 
 export const startAnalysis = async (scanner: ReturnType<typeof fakeScanner>) => {
@@ -27,4 +27,12 @@ export const startAnalysis = async (scanner: ReturnType<typeof fakeScanner>) => 
 export const finish = (scanner: ReturnType<typeof fakeScanner>, records: readonly ErrorRecord[] = [errorRecord], result = scanResult) => {
   scanner.emit({ type: 'errors', records });
   scanner.emit({ type: 'done', result });
+};
+
+/** Shows a tab of the preparation settings (Format, Ignorer, Période, Masquer), unless it is already the one shown: clicking it would move the focus. */
+export const openTab = (name: string) => {
+  const tab = screen.getByRole('tab', { name: new RegExp(`^${name}`) });
+  if (tab.getAttribute('aria-selected') !== 'true') {
+    fireEvent.click(tab);
+  }
 };
