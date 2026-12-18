@@ -32,7 +32,7 @@ describe('LogWorkspace URL source', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger et lire ce journal' }));
 
     // Assert
-    expect(await screen.findByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Préparation du journal' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'app.log' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analyser ce journal' })).toBeInTheDocument();
     expect(scanner.requests).toHaveLength(0);
@@ -45,7 +45,7 @@ describe('LogWorkspace URL source', () => {
 
     // Act
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger et lire ce journal' }));
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Assert
     expect(document.body.textContent).not.toContain(SECRET);

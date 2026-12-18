@@ -15,7 +15,7 @@ export function setup(dependencies: Partial<ScanDependencies> = {}) {
 /** Chooses a file through the real input and waits until the format is recognised (or refused). */
 export const chooseFile = async (text: string, name = 'app.log') => {
   fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [new File([text], name)] } });
-  await screen.findByRole('button', { name: 'Choisir un autre journal' });
+  await screen.findByRole('heading', { level: 2, name });
 };
 
 export const startAnalysis = async (scanner: ReturnType<typeof fakeScanner>) => {

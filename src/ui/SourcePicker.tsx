@@ -97,6 +97,8 @@ export function SourcePicker({ onFile, onText, scope = null, folderDependencies,
                 aria-describedby={describedBy}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
+                  // The tiles stay on screen after a choice: emptied, the field fires a change again when the same file is chosen again (to read it afresh).
+                  event.target.value = '';
                   if (file !== undefined) {
                     onFile(file);
                   }

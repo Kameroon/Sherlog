@@ -163,15 +163,9 @@ html {
   box-shadow: var(--shadow-card);
 }
 
-.panel h1,
 .panel h2,
 .panel p {
   margin: 0;
-}
-
-/* A log that was chosen names the page: its name, over the panel that tells what is going on. */
-.panel h1 {
-  font-size: 1.5rem;
 }
 
 /* ---- Ways to give a log: one tile each ---- */
@@ -320,7 +314,7 @@ html {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0 var(--space-4);
   color: var(--color-muted);
   font-size: 0.9375rem;
   text-align: center;
@@ -656,17 +650,15 @@ button:disabled {
 }
 
 /*
- * At the right edge of the window (the link to choose another log, the buttons of the bars): the tooltip opens to the
- * left. Hidden or not, a tooltip that sticks out of the window makes the page scroll sideways.
+ * At the right edge of the window (the buttons of the bars): the tooltip opens to the left. Hidden or not, a tooltip
+ * that sticks out of the window makes the page scroll sideways.
  */
-.detected > .has-tip:last-child .tooltip,
 .analyse-bar .tooltip,
 .send-bar .tooltip {
   right: 0;
   left: auto;
 }
 
-.detected > .has-tip:last-child .tooltip::after,
 .analyse-bar .tooltip::after,
 .send-bar .tooltip::after {
   right: 1.25rem;
@@ -772,7 +764,7 @@ button:disabled {
   max-width: 100%;
 }
 
-/* The name of the log and what is known of it; the link to choose another log is pushed to the right. */
+/* The name of the log and what is known of it. */
 .detected {
   display: flex;
   flex-wrap: wrap;
@@ -780,16 +772,12 @@ button:disabled {
   gap: 0.5rem 0.75rem;
 }
 
-.detected h1 {
+.detected h2 {
   margin: 0;
   font-size: clamp(1.75rem, 2.6vw, 2.25rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.detected > .has-tip:last-child {
-  margin-left: auto;
 }
 
 /* Four cards across the width, one for each figure. */

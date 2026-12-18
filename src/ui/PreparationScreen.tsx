@@ -38,7 +38,6 @@ interface PreparationScreenProps {
   settingsChanged: boolean;
   /** Absent once analysed: the result is up to date, there is nothing to start. */
   onAnalyse?: () => void;
-  onReset: () => void;
   /** Receives the title, so that the page can move the focus there when this screen appears. */
   titleRef?: (element: HTMLElement | null) => void;
 }
@@ -64,7 +63,6 @@ export function PreparationScreen({
   result,
   settingsChanged,
   onAnalyse,
-  onReset,
   titleRef,
 }: PreparationScreenProps) {
   // Reading the text is the costly part: done once per format, then each change of a rule only filters the entries again.
@@ -94,22 +92,15 @@ export function PreparationScreen({
     <section aria-label="Préparation du journal">
       <div className="prep-head">
         <div className="detected">
-          <h1 ref={titleRef} tabIndex={-1}>
+          <h2 ref={titleRef} tabIndex={-1}>
             {name}
-          </h1>
+          </h2>
           <span className="chip">Lu sur cet ordinateur</span>
           {profile !== null && (
             <span className="chip">
               {profile === recognised ? 'Format reconnu' : 'Format choisi'} : {profile.label}
             </span>
           )}
-          <Tip text="Revient au choix du journal et vide le champ de texte collé. Les réglages de préparation sont oubliés.">
-            {(describedBy) => (
-              <button type="button" className="button-link" aria-describedby={describedBy} onClick={onReset}>
-                Choisir un autre journal
-              </button>
-            )}
-          </Tip>
         </div>
         {counts !== null && (
           <>

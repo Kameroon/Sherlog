@@ -48,7 +48,7 @@ describe('LogWorkspace preparing', () => {
     expect(within(screen.getByRole('main')).queryByRole('list', { name: 'Étapes' })).not.toBeInTheDocument();
   });
 
-  it('should name the page after the log once it is chosen, and stop inviting to begin', async () => {
+  it('should keep the title and the four ways to give a log at the top, with the name of the log under them', async () => {
     // Arrange
     setup();
 
@@ -56,12 +56,16 @@ describe('LogWorkspace preparing', () => {
     await chooseFile(realLog, 'real.log');
 
     // Assert
-    expect(screen.getByRole('heading', { level: 1, name: 'real.log' })).toBeInTheDocument();
-    expect(screen.queryByText(/Prêt à/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Vos journaux restent dans votre navigateur/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Prêt à enquêter/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Choisir un fichier')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coller du texte' })).toBeInTheDocument();
+    expect(screen.getByText(/Vos journaux restent dans votre navigateur/)).toBeInTheDocument();
+    const tiles = screen.getByRole('heading', { level: 2, name: 'Un fichier' });
+    const name = screen.getByRole('heading', { level: 2, name: 'real.log' });
+    expect(tiles.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('should say where the log was read and with which format next to its name, and offer another log at the end of that line', async () => {
+  it('should say where the log was read and with which format next to its name', async () => {
     // Arrange
     setup();
 
@@ -69,10 +73,25 @@ describe('LogWorkspace preparing', () => {
     await chooseFile(realLog, 'real.log');
 
     // Assert
-    const line = within(screen.getByRole('heading', { level: 1, name: 'real.log' }).parentElement as HTMLElement);
+    const line = within(screen.getByRole('heading', { level: 2, name: 'real.log' }).parentElement as HTMLElement);
     expect(line.getByText('Lu sur cet ordinateur')).toBeInTheDocument();
     expect(line.getByText(/^Format reconnu : /)).toBeInTheDocument();
-    expect(line.getByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
+  });
+
+  it('should replace the results with the preparation of the new log when the user chooses another one after an analysis', async () => {
+    // Arrange
+    const scanner = setup();
+    await startAnalysis(scanner);
+    finish(scanner);
+    await screen.findByText(/Analyse terminée sur votre ordinateur/);
+
+    // Act
+    await chooseFile(realLog, 'second.log');
+
+    // Assert
+    expect(screen.getByRole('heading', { level: 2, name: 'second.log' })).toBeInTheDocument();
+    expect(screen.queryByText(/Analyse terminée sur votre ordinateur/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyser ce journal' })).toBeInTheDocument();
   });
 
   it('should tag the errors and the lines left out in the preview', async () => {
@@ -334,19 +353,6 @@ describe('LogWorkspace preparing', () => {
 
     // Assert
     expect(screen.queryByRole('region', { name: 'Barre d’analyse' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Choisir un autre journal' })).toBeInTheDocument();
-  });
-
-  it('should offer to choose another log next to the name of the log, not in the bar', async () => {
-    // Arrange
-    setup();
-
-    // Act
-    await chooseFile(realLog, 'real.log');
-
-    // Assert
-    expect(within(screen.getByRole('region', { name: 'Barre d’analyse' })).queryByRole('button', { name: 'Choisir un autre journal' })).not.toBeInTheDocument();
-    expect(document.querySelector('.detected')).toContainElement(screen.getByRole('button', { name: 'Choisir un autre journal' }));
   });
 
   it('should say in the bar why the analysis is refused when the period is invalid, whichever tab is shown', async () => {
@@ -391,7 +397,7 @@ describe('LogWorkspace preparing when only the beginning of a big file was read'
     const big = new File(['x'], 'big.log');
     Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
   }
 
   it('should say the figures are computed on the beginning and that the exact ones come with the analysis', async () => {
@@ -651,7 +657,7 @@ describe('LogWorkspace preparing a period on the beginning of a big file', () =>
     const big = new File(['x'], 'big.log');
     Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Act: both entries of the beginning are before 09:00.
     setTime('Heure de début', '09:00');
