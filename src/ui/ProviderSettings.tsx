@@ -188,7 +188,7 @@ function ProviderForm({ scope, storages, fetchImpl, siteOrigin, onChoiceChange }
   const chosenOllamaModel = ollamaModels?.includes(settings.ollamaModel) === true ? settings.ollamaModel : '';
 
   return (
-    <FoldablePanel id={id} title="Fournisseur d’IA" nested className="provider-settings">
+    <FoldablePanel id={id} title="Fournisseur d’IA" className="provider-settings">
       <fieldset className="provider-choice">
         <legend>Fournisseur</legend>
         {(['anthropic', 'ollama'] as const).map((provider) => (

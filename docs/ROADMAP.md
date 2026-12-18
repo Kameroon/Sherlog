@@ -25,10 +25,13 @@ revue de fin d'étape (`code-review`), commit(s) atomiques (`git-commit`), puis 
 | 10 | [ ] | **État : 10a faite, validée et en production (ADR-021) ; 10b faite, validée et en production (ADR-023, compte `sherlogjournaux`, essai réel de l'auteur en local puis sur le site en ligne) ; 10c bloquée (ADR-020 : étape 3b, export réel, Entra).** Sources avancées, dans cet ordre de livraison : **10a** sélecteur de dossier (Chromium) ; **10b** source URL restreinte à la liste de domaines figée dans la CSP ; **10c** Azure Monitor direct (selon le spike ; sinon repli par export du portail déposé comme fichier, couvert par le profil de l'étape 3b) | clean-code, test-writer, code-review, **security-audit** |
 | 11 | [ ] | **Reporté après la v1 simple, livrée le 2026-11-25 (ADR-026).** Travail déjà commencé, jamais fusionné ni poussé : la branche locale `feat/etape-11` (ADR-022 accepté sur le principe le 2026-11-15, enregistrements validés strictement en T1, clé SHA-256 de l'empreinte en début de T2 ; reste le stockage IndexedDB, l'écran, l'export et l'import). Historique local optionnel (contenu masqué ou empreintes + statuts + analyses seulement), export/import, finitions, README, audit global | doc-writer, security-audit, code-review, git-commit |
 
-Colonne « État » : `[x]` = étape terminée **et validée par l'auteur** (règle d'arrêt du kickoff) ; `[ ]` = pas encore. On la coche dans le commit de la documentation de fin d'étape.
+Colonne « État » : `[x]` = étape terminée **et validée par l'auteur** (règle d'arrêt : on s'arrête à la fin de chaque étape, pour validation) ; `[ ]` = pas encore. On la coche dans le commit de la documentation de fin d'étape.
 
 ## Version 1 simple livrée (2026-11-25, ADR-026)
 La v1 est l'application en production : étapes 0 à 10b et 3b (export CSV). L'étape 11, la suite de 3b et 10c sont reportées, sans être abandonnées. Restent à vérifier : la réponse 403 pour une personne non invitée et le contrôle d'injection de prompt avec le vrai modèle.
+
+## Refonte visuelle (2026-12-17 et 2026-12-18, ADR-027)
+Hors feuille de route, demandée par l'auteur après usage, d'après la variante D de la maquette : livraisons 1 à 7 (style, détail et barre d'envoi, tuiles de sources, préparation en onglets, accueil à quatre tuiles, en-tête gardé pendant le parcours, chargement et résultat de l'IA dans une fenêtre modale). Elle ne change aucune règle de lecture, de masquage ni d'envoi. En production depuis le 2026-12-18.
 
 ## Ordre de coupe si le périmètre dérape
 1. Azure Monitor direct (10c) · 2. Sélecteur de dossier (10a) · 3. Source URL (10b). JSON lines (3b) n'est jamais coupé.

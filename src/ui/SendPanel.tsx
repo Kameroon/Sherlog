@@ -67,7 +67,7 @@ function SendItem({ record, analysis, number, group, byTime, hasDate, onRemove, 
   const which = group.count > 1 ? `, ${byTime ? 'la plus récente' : `la dernière lue (${hasDate ? 'aucune heure exploitable' : 'ce format n’a pas de date'})`}` : '';
   return (
     <li>
-      <FoldablePanel id={itemId} nested className="send-item" title={title}>
+      <FoldablePanel id={itemId} className="send-item" title={title}>
         <p className="small-note">{`Occurrence envoyée : erreur ${formatCount(number)} (${time})${which}.`}</p>
         <div className="actions">
           <button type="button" className="button-secondary" aria-expanded={shown} aria-controls={textId} onClick={() => setShown(!shown)}>

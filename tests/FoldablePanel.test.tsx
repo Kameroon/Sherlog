@@ -70,7 +70,7 @@ describe('FoldablePanel', () => {
     renderPanel();
 
     // Assert
-    expect(screen.getByRole('heading', { level: 2, name: 'Réglages' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Réglages' })).toBeTruthy();
   });
 
   it('should link the button to the content it controls', () => {
@@ -81,25 +81,11 @@ describe('FoldablePanel', () => {
     expect(toggle().getAttribute('aria-controls')).toBe(content().parentElement?.id);
   });
 
-  it('should be a level 3 heading, without the look of a page panel, when it sits inside another panel', () => {
-    // Arrange / Act
-    render(
-      <FoldablePanel id="panel" title="Réglages" nested>
-        <p>Contenu du bloc</p>
-      </FoldablePanel>,
-    );
-
-    // Assert
-    expect(screen.getByRole('heading', { level: 3, name: 'Réglages' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Réglages' })).not.toHaveClass('panel');
-  });
-
-  it('should be a level 2 heading with the look of a panel when it stands alone', () => {
+  it('should have no look of a page panel: the class it is given draws the block', () => {
     // Arrange / Act
     renderPanel();
 
     // Assert
-    expect(screen.getByRole('heading', { level: 2, name: 'Réglages' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Réglages' })).toHaveClass('panel');
+    expect(screen.getByRole('region', { name: 'Réglages' })).not.toHaveClass('panel');
   });
 });

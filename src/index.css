@@ -650,17 +650,19 @@ button:disabled {
 }
 
 /*
- * At the right edge of the window (the buttons of the bars): the tooltip opens to the left. Hidden or not, a tooltip
+ * At the right edge of the window (the buttons of the bars, the tiles of the right column): the tooltip opens to the left. Hidden or not, a tooltip
  * that sticks out of the window makes the page scroll sideways.
  */
 .analyse-bar .tooltip,
-.send-bar .tooltip {
+.send-bar .tooltip,
+.source-tile:nth-child(even) .tooltip {
   right: 0;
   left: auto;
 }
 
 .analyse-bar .tooltip::after,
-.send-bar .tooltip::after {
+.send-bar .tooltip::after,
+.source-tile:nth-child(even) .tooltip::after {
   right: 1.25rem;
   left: auto;
 }
