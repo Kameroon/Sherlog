@@ -26,7 +26,7 @@ Justifications consignées en ADR dans `docs/adr/` (pas de texte dupliqué ici ;
 - **ADR-023** Source « URL » (10b) : un compte de stockage nommé en entier (CSP égale à la liste du code, sans joker), adresse vérifiée avant l'envoi et jamais répétée, jeton masqué et jamais gardé, redirection refusée, téléchargement borné par une limite mesurée (256 Mio) ; audit du code.
 - **ADR-024** L'audit bloquant de la CI porte sur les dépendances livrées (`--omit=dev`) ; l'audit complet reste disponible (`npm run audit:all`), informatif, tant qu'un avis d'outillage n'a pas de correctif publié.
 - **ADR-025** Lecture de l'export CSV du portail Log Analytics (3b, première partie).
-- **ADR-026** La v1 simple est livrée ; l'analyse reçue reste dans le détail de l'erreur et la page y mène dès la première réponse, avec « Voir l'analyse », un message d'état et une consigne dans le panneau d'envoi.
+- **ADR-026** La v1 simple est livrée ; l'analyse reçue reste dans le détail de l'erreur, avec « Voir l'analyse », un message d'état et une consigne dans le panneau d'envoi ; depuis l'ADR-027 (livraison 7), un chargement grise la page pendant l'envoi et les réponses s'affichent au centre de l'écran, dans une fenêtre modale, à la fin.
 - **ADR-027** Refonte visuelle : détail à côté de la liste (dès 1100 px), barre d'envoi collée en bas de la fenêtre, séparée du panneau ; le ton est dans l'ADR-009 (révision).
 
 ## Structure (un seul projet)

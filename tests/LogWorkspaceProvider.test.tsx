@@ -147,7 +147,8 @@ describe('LogWorkspace analysis of an error', () => {
     fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
 
     // Assert
-    expect(await screen.findByText('Le traitement a échoué.')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+    expect(within(dialog).getByText('Le traitement a échoué.')).toBeInTheDocument();
     expect(requests).toHaveLength(1);
     expect(requests[0]?.url).toBe('https://api.anthropic.com/v1/messages');
     expect(JSON.stringify(requests[0]?.body)).toContain('Failed');

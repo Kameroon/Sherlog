@@ -1662,3 +1662,106 @@ button:disabled {
 .analysis-block ol > li > * {
   grid-column: 2;
 }
+
+/* ---- The sending: a loader over the whole page, then the answer at the centre of the screen ---- */
+
+/* The window behind does not scroll while the dialog is open. */
+html:has(.analysis-dialog[open]) {
+  overflow: hidden;
+}
+
+.analysis-dialog {
+  width: min(56rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 3rem);
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+
+/* The page goes grey behind it: nothing there can be used until the dialog is closed. */
+.analysis-dialog::backdrop {
+  background: rgb(40 38 34 / 0.62);
+  backdrop-filter: grayscale(1) blur(2px);
+}
+
+.analysis-dialog h2,
+.analysis-dialog h3,
+.analysis-dialog p {
+  margin: 0;
+}
+
+.analysis-dialog-loading {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+}
+
+.analysis-dialog-loading .progress {
+  max-width: 24rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 0.3rem solid var(--color-line);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+/* Without animation the ring stays still: the text and the bar say that something is going on. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+.analysis-dialog-results {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: calc(100dvh - 3rem);
+}
+
+.analysis-dialog-results > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid var(--color-ink);
+}
+
+/* The answers scroll inside the dialog; the title and the button to close stay in view. */
+.analysis-dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.analysis-dialog-item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.analysis-dialog-item > h3 {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.analysis-dialog-loading .button-secondary {
+  justify-self: center;
+}

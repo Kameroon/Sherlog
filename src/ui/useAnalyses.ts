@@ -35,6 +35,10 @@ export interface Analyses {
   readonly analyses: AnalysisByFingerprint;
   /** `null` when nothing is being sent. */
   readonly progress: SendProgress | null;
+  /** The errors of the run that just ended (not cancelled), until the user has seen its outcome or sends again; `null` otherwise. */
+  readonly finished: readonly number[] | null;
+  /** The user has seen the outcome of the run that ended. */
+  readonly dismiss: () => void;
   readonly send: (fingerprints: readonly number[], choice: ProviderChoice, masking: ReadonlySet<RedactionRuleId>) => void;
   readonly cancel: () => void;
 }
@@ -49,6 +53,7 @@ export function useAnalyses(inputs: AnalysesInputs): Analyses {
   const [analyses, setAnalyses] = useState<AnalysisByFingerprint>(new Map());
   const [job, setJob] = useState<Job | null>(null);
   const [progress, setProgress] = useState<SendProgress | null>(null);
+  const [finished, setFinished] = useState<readonly number[] | null>(null);
 
   // The run reads the latest inputs when it needs them: restarting it at each render would cancel the request under way.
   const latest = useRef(inputs);
@@ -112,6 +117,7 @@ export function useAnalyses(inputs: AnalysesInputs): Analyses {
       if (!signal.aborted) {
         setJob(null);
         setProgress(null);
+        setFinished(job.fingerprints);
       }
     });
     return () => {
@@ -122,6 +128,9 @@ export function useAnalyses(inputs: AnalysesInputs): Analyses {
   }, [job, setEntry]);
 
   const send = useCallback((fingerprints: readonly number[], choice: ProviderChoice, masking: ReadonlySet<RedactionRuleId>): void => {
+    // The progress is shown from the click, not from the next render: the screen must answer at once.
+    setProgress({ done: 0, total: fingerprints.length });
+    setFinished(null);
     setJob({ fingerprints, choice, masking });
   }, []);
 
@@ -130,5 +139,9 @@ export function useAnalyses(inputs: AnalysesInputs): Analyses {
     setProgress(null);
   }, []);
 
-  return { analyses, progress, send, cancel };
+  const dismiss = useCallback((): void => {
+    setFinished(null);
+  }, []);
+
+  return { analyses, progress, finished, dismiss, send, cancel };
 }
