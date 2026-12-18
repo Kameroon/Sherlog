@@ -67,7 +67,7 @@ export function ChatPanel({ chat, provider, masking, busy, answering, twins, con
   };
 
   return (
-    <FoldablePanel id={id} title="Discuter de cette erreur" nested className="chat">
+    <FoldablePanel id={id} title="Discuter de cette erreur" className="chat">
       <p className="small-note">
         Le chat approfondit l’analyse du modèle ci-dessus pour cette erreur{twins > 1 ? ` et pour les ${formatCount(twins)} erreurs identiques` : ''}. Il s’appuie sur elle et sur le texte masqué de l’occurrence la plus récente ; il ne doit rien inventer et dit ce qui lui manque.
       </p>
