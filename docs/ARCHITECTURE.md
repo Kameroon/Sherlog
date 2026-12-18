@@ -27,7 +27,7 @@ Justifications consignées en ADR dans `docs/adr/` (pas de texte dupliqué ici ;
 - **ADR-024** L'audit bloquant de la CI porte sur les dépendances livrées (`--omit=dev`) ; l'audit complet reste disponible (`npm run audit:all`), informatif, tant qu'un avis d'outillage n'a pas de correctif publié.
 - **ADR-025** Lecture de l'export CSV du portail Log Analytics (3b, première partie).
 - **ADR-026** La v1 simple est livrée ; l'analyse reçue reste dans le détail de l'erreur, avec « Voir l'analyse », un message d'état et une consigne dans le panneau d'envoi ; depuis l'ADR-027 (livraison 7), un chargement grise la page pendant l'envoi et les réponses s'affichent au centre de l'écran, dans une fenêtre modale, à la fin.
-- **ADR-027** Refonte visuelle : détail à côté de la liste (dès 1100 px), barre d'envoi collée en bas de la fenêtre, séparée du panneau ; le ton est dans l'ADR-009 (révision).
+- **ADR-027** Refonte visuelle (variante D, livraisons 1 à 7) : détail à côté de la liste (dès 1100 px), barre d'envoi collée en bas de la fenêtre ; accueil à quatre tuiles dont ce qui demande de la place (collage, adresse, liste d'un dossier) s'ouvre au clic ; préparation en onglets, masquage en cartes à interrupteur, barre d'analyse collée ; titre et tuiles gardés pendant tout le parcours ; chargement et résultat de l'IA dans une fenêtre modale. Le ton est dans l'ADR-009 (révision).
 
 ## Structure (un seul projet)
 ```
@@ -41,7 +41,7 @@ sherlog/
 │  ├─ workers/   scan.worker.ts (coque), runScan, scanProtocol, startScanWorker
 │  ├─ store/     aiSettings (clé et réglages du fournisseur, cloisonnés par identité), folderStore (dossier retenu, IndexedDB) ; plus tard historique local
 │  ├─ auth/      clientPrincipal, useClientPrincipal, storageScope (identité lue sur `/.auth/me`, cloisonnement de ce qui est gardé)
-│  └─ ui/        composants React ; hooks `useLogScan` (lecture), `useAnalyses` et `useChats` (appels au modèle, entrées communes `LogAccess` de `readPayload`), `useAsyncRead` (lecture à la demande d'une entrée, des lignes autour ou du texte exact : une réponse tardive est écartée) ; `FoldablePanel` (blocs repliables, option `nested`)
+│  └─ ui/        composants React ; hooks `useLogScan` (lecture), `useAnalyses` et `useChats` (appels au modèle, entrées communes `LogAccess` de `readPayload`), `useAsyncRead` (lecture à la demande d'une entrée, des lignes autour ou du texte exact : une réponse tardive est écartée) ; `LogWorkspace` (barre du haut : logo, `Steps`, identité ; enchaîne le choix, la préparation, l'analyse et les résultats) ; `SourcePicker` (quatre tuiles, `FolderSource` et `UrlSource` ; le champ de collage, le formulaire d'adresse et la liste d'un dossier s'ouvrent sous les tuiles) ; `PreparationScreen` (en-tête, compteurs, `PreparationTabs` : `FormatPanel`, `IgnoreTool`, `PeriodTool`, `MaskTool` dans des `ToolPanel`, `PreparedPreview`, barre d'analyse) ; `ErrorBrowser` (liste, détail, `SendPanel` et sa barre d'envoi, `AnalysisDialog` : chargement puis résultat de l'IA dans une fenêtre modale) ; `Tip` (infobulle, description accessible) ; `FoldablePanel` (blocs repliables à l'intérieur d'un autre panneau : réglages du fournisseur, chat, erreurs à envoyer)
 └─ tests/        Vitest + Testing Library
 ```
 Outillage : Vite, TypeScript strict, ESLint, Vitest. Pas de bibliothèque d'état tant que le besoin n'est pas prouvé.
@@ -102,5 +102,5 @@ Appel Anthropic par `fetch` + lecture SSE manuelle (pas de SDK), validation de l
 MSAL.js : mesuré à l'étape 1 à 68,74 Ko gzip (`@azure/msal-browser` 5.28.0), soit environ 139 Ko avec le JavaScript de l'application, sous le budget (ADR-004) ; il n'est ajouté qu'à l'étape 10c. Les prompts `.md` sont embarqués au build (`?raw`) : le bénéfice est la lisibilité et le diff, pas l'absence de rebuild.
 
 ## Écrans
-Une page principale : sources, liste d'erreurs virtualisée par blocs (ADR-013), panneau de détail (depuis l'étape 5) où l'analyse (étape 8) puis le chat (étape 9) s'affichent l'un sous l'autre, sans onglets (ADR-019) ; les réglages du fournisseur et de la clé sont un panneau de l'étape « Envoyer à l'IA », pas une page (ADR-017).
+Une page principale, qui garde en haut le titre et les quatre blocs de choix d'une source pendant tout le parcours (ADR-027) : préparation en onglets (format, règles à ignorer, période, masquage), liste d'erreurs virtualisée par blocs (ADR-013), panneau de détail (depuis l'étape 5) où l'analyse (étape 8) puis le chat (étape 9) s'affichent l'un sous l'autre, sans onglets (ADR-019) ; l'envoi à l'IA et son résultat passent par une fenêtre modale ; les réglages du fournisseur et de la clé sont un panneau de l'étape « Envoyer à l'IA », pas une page (ADR-017).
 Conception et accessibilité : `frontend-architect`.
