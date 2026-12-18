@@ -132,6 +132,9 @@ async function run(cdp, appUrl, dataDir, profileDir) {
     }
   };
   const hasText = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`;
+  // The width without the scroll bar: an element that sticks out of it, a hidden tooltip included, makes the page scroll sideways.
+  const noSideScroll = () => evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`);
+  const sideScrollDetail = () => evaluate(`document.documentElement.scrollWidth + ' > ' + document.documentElement.clientWidth`);
   const hasButton = (text) => `[...document.querySelectorAll('button')].some((button) => button.textContent.includes(${JSON.stringify(text)}))`;
   const click = async (text) => {
     const clicked = await evaluate(`(() => { const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent.includes(${JSON.stringify(text)})); if (!button) return false; button.click(); return true; })()`);
@@ -232,6 +235,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   await click('Analyser ce journal');
   await waitFor(hasText('Analyse terminée'), 'la fin de l’analyse du fichier réel', 20000);
   check('sans règle, le fichier réel donne 21 entrées, 3 erreurs, 1 empreinte', (await text('.result-sentence')) === '21 entrées lues, 3 erreurs (1 distincte).', await text('.result-sentence'));
+  check('la page ne défile pas de côté aux résultats : aucune infobulle ne dépasse de la fenêtre', await noSideScroll(), await sideScrollDetail());
 
   await selectOption(0);
   await waitFor(`!!document.querySelector('.entry-text')`, 'le texte relu');
@@ -284,7 +288,7 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   await openTab('Format');
   // The preview is always open: whichever tab is shown, its lines are on screen, and there is no arrow to fold it.
   check('l’aperçu est ouvert, sans flèche pour le replier', (await shown('.excerpt-scroll')) && !(await evaluate(hasButton('Aperçu du journal préparé'))));
-  check('la page ne défile pas de côté : aucune infobulle ne dépasse de la fenêtre', await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), await evaluate(`document.documentElement.scrollWidth + ' > ' + window.innerWidth`));
+  check('la page ne défile pas de côté à la préparation : aucune infobulle ne dépasse de la fenêtre', await noSideScroll(), await sideScrollDetail());
   check('un format avec date propose des champs date et heure', await evaluate(`!!document.querySelector('input[type=datetime-local]')`) && !(await evaluate(`!!document.querySelector('input[type=time]')`)));
   await setDateTime('Début (date et heure)', '2026-11-04T08:16');
   await setDateTime('Fin (date et heure)', '2026-11-04T08:16');

@@ -5,25 +5,22 @@ interface FoldablePanelProps {
   /** Base of the ids that link the title to the panel and the button to its content. */
   id: string;
   title: string;
-  /** Classes added to the panel, for the layout of the screen that uses it. */
+  /** Classes added to the block, which draws it: it has no look of its own. */
   className?: string;
-  /** For a block inside another panel: a level 3 heading, and no look of a page panel (the class given draws the block). */
-  nested?: boolean;
   children: ReactNode;
 }
 
 /**
- * A panel whose content the user can fold to make room, open at first. The title stays a heading and holds the button
+ * A block, inside another panel, whose content the user can fold to make room, open at first. The title stays a heading and holds the button
  * (the disclosure pattern): a screen reader says "expanded" or "collapsed". The content is hidden, not removed, so
  * that what the user ticked or typed in it is still there when it is opened again.
  */
-export function FoldablePanel({ id, title, className = '', nested = false, children }: FoldablePanelProps) {
+export function FoldablePanel({ id, title, className = '', children }: FoldablePanelProps) {
   const [open, setOpen] = useState(true);
-  const Heading = nested ? 'h3' : 'h2';
 
   return (
-    <section className={`${nested ? '' : 'panel'} foldable ${className}`.trim()} aria-labelledby={`${id}-title`}>
-      <Heading id={`${id}-title`} className="foldable-title">
+    <section className={`foldable ${className}`.trim()} aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="foldable-title">
         <button
           type="button"
           className="foldable-toggle"
@@ -36,7 +33,7 @@ export function FoldablePanel({ id, title, className = '', nested = false, child
           <span>{title}</span>
           <span className="foldable-arrow" aria-hidden="true" />
         </button>
-      </Heading>
+      </h3>
       <div id={`${id}-body`} className="foldable-body" hidden={!open}>
         {children}
       </div>
