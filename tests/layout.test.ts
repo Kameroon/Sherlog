@@ -91,6 +91,6 @@ describe('tooltips at the right edge of the window', () => {
     // Assert
     expect(declarations).toMatch(/right:\s*0/);
     expect(declarations).toMatch(/left:\s*auto/);
-    expect(APP_CSS).toMatch(/\.analyse-bar \.tooltip,\s*\.send-bar \.tooltip\s*\{/);
+    expect(APP_CSS).toMatch(/\.analyse-bar \.tooltip,\s*\.send-bar \.tooltip,\s*\.source-tile:nth-child\(even\) \.tooltip\s*\{/);
   });
 });
