@@ -150,7 +150,7 @@ describe('useLogScan', () => {
     });
   });
 
-  it('should return to idle and stop a running scan when the user starts over', async () => {
+  it('should stop a running scan and prepare the new log when the user chooses another one', async () => {
     // Arrange
     const { result: hook, scanner } = await chooseRecognised();
     act(() => {
@@ -158,13 +158,11 @@ describe('useLogScan', () => {
     });
 
     // Act
-    act(() => {
-      hook.current.reset();
-    });
+    await act(() => hook.current.chooseFile(fileOf(consoleLog, 'other.log')));
 
     // Assert
-    expect(hook.current.state).toEqual({ phase: 'idle' });
     expect(scanner.stop).toHaveBeenCalledTimes(1);
+    expect(hook.current.state).toMatchObject({ phase: 'ready', name: 'other.log' });
   });
 
   it('should stop a running scan when the component goes away', async () => {

@@ -73,7 +73,7 @@ describe('LogWorkspace masking tool', () => {
 
     // Act
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Assert
     expect(box('Adresses e-mail').closest('li')).toHaveTextContent('1 trouvée dans le début du fichier');
@@ -214,7 +214,6 @@ describe('LogWorkspace masking tool', () => {
     setup();
     await chooseFile(sample, 'dated.log');
     fireEvent.click(box('Adresses IP'));
-    fireEvent.click(screen.getByRole('button', { name: 'Choisir un autre journal' }));
 
     // Act
     await chooseFile(sample, 'again.log');

@@ -86,11 +86,11 @@ describe('layout of the first screen', () => {
 describe('tooltips at the right edge of the window', () => {
   it('should open to the left for the controls that sit at the right edge, or the page scrolls sideways', () => {
     // Act
-    const declarations = declarationsOf('.detected > .has-tip:last-child .tooltip');
+    const declarations = declarationsOf('.analyse-bar .tooltip');
 
     // Assert
     expect(declarations).toMatch(/right:\s*0/);
     expect(declarations).toMatch(/left:\s*auto/);
-    expect(APP_CSS).toMatch(/\.detected > \.has-tip:last-child \.tooltip,\s*\.analyse-bar \.tooltip,\s*\.send-bar \.tooltip\s*\{/);
+    expect(APP_CSS).toMatch(/\.analyse-bar \.tooltip,\s*\.send-bar \.tooltip\s*\{/);
   });
 });

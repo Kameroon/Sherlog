@@ -132,6 +132,22 @@ describe('SourcePicker', () => {
     expect(screen.getByLabelText('Collez ici des logs que vous avez copiés')).toHaveValue('boom');
   });
 
+  it('should hand the file over and empty the field, so that choosing the same file again is noticed', () => {
+    // Arrange
+    const { onFile, container } = showPicker();
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    const setValue = vi.fn();
+    Object.defineProperty(input, 'value', { configurable: true, get: () => '', set: setValue });
+    const file = new File(['x'], 'app.log');
+
+    // Act
+    fireEvent.change(input, { target: { files: [file] } });
+
+    // Assert
+    expect(onFile).toHaveBeenCalledWith(file);
+    expect(setValue).toHaveBeenCalledWith('');
+  });
+
   it('should draw the accent colour round the file tile only', () => {
     // Act
     const { container } = showPicker();

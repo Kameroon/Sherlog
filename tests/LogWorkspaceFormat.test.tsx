@@ -214,7 +214,7 @@ describe('LogWorkspace format of a log that was not recognised', () => {
     const big = new File(['x'], 'big.log');
     Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
     fireEvent.change(screen.getByLabelText('Choisir un fichier'), { target: { files: [big] } });
-    await screen.findByRole('button', { name: 'Choisir un autre journal' });
+    await screen.findByRole('region', { name: 'Préparation du journal' });
 
     // Act
     pickFormat(CONSOLE_FORMAT);
