@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AnalysisOutcome } from '../ai/analyseError';
 import type { ProviderChoice } from '../ai/createProvider';
+import { PROVIDER_NAMES } from '../ai/provider';
 import { NO_STATUSES, statusOf, withAnalysis, withStatus } from '../core/errorStatus';
 import type { ErrorStatus, StatusByFingerprint } from '../core/errorStatus';
 import { DEFAULT_ERROR_VIEW, buildErrorView, distinctLevels } from '../core/errorView';
@@ -12,10 +13,13 @@ import type { RedactionRuleId } from '../core/redact';
 import type { ErrorRecord } from '../core/scanLog';
 import type { EntryPosition, EntryText } from '../sources/readEntryText';
 import type { NeighbourLines } from '../sources/readNeighbourLines';
+import { AnalysisDialog } from './AnalysisDialog';
+import type { DialogResult } from './AnalysisDialog';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ErrorDetail } from './ErrorDetail';
 import { ErrorList } from './ErrorList';
 import { ErrorToolbar } from './ErrorToolbar';
+import { formatCount } from './format';
 import { SendPanel } from './SendPanel';
 import { ChatContextPreview, ChatPanel } from './ChatPanel';
 import type { LogAccess } from './readPayload';
@@ -69,8 +73,6 @@ export function ErrorBrowser({ records, readText, readNeighbours, limitReached, 
       browserRef.current?.querySelector<HTMLElement>('.analysis')?.focus();
     }
   }, [analysisRequests]);
-  // Whether the next answer of the model is to be shown at once: set by the click on « Envoyer à l'IA », used by the first answer.
-  const showFirstAnswer = useRef(false);
   const showAnalysisOf = (fingerprintId: number): void => {
     const latestIndex = latestOccurrence(records, fingerprintId, hasDate)?.index ?? null;
     if (latestIndex !== null) {
@@ -79,19 +81,28 @@ export function ErrorBrowser({ records, readText, readNeighbours, limitReached, 
     }
   };
   const logAccess: LogAccess = { records, groups, fileName, hasDate, countIsMinimum: limitReached, readText, readNeighbours };
-  const { analyses, progress, send, cancel } = useAnalyses({
+  const { analyses, progress, finished, dismiss, send, cancel } = useAnalyses({
     ...logAccess,
     fetchImpl: aiFetch,
     siteOrigin,
     onAnalysed: (fingerprintId) => {
       setStatuses((previous) => withAnalysis(previous, fingerprintId));
-      // The analysis is in the detail, far from the button the user clicked: the first answer of a run takes the user to it.
-      if (showFirstAnswer.current) {
-        showFirstAnswer.current = false;
-        showAnalysisOf(fingerprintId);
-      }
     },
   });
+  // The outcome of the run that just ended, shown at the centre of the screen, error by error.
+  const dialogResults: readonly DialogResult[] | null = (() => {
+    const results = (finished ?? []).flatMap((fingerprintId) => {
+      const entry = analyses.get(fingerprintId);
+      const last = latestOccurrence(records, fingerprintId, hasDate);
+      const lastRecord = last === null ? undefined : records[last.index];
+      if (entry === undefined || entry.status === 'running' || last === null || lastRecord === undefined) {
+        return [];
+      }
+      const title = `Erreur ${formatCount(last.index + 1)} · ${lastRecord.timestamp ?? 'sans heure'} · ${lastRecord.message}`;
+      return [{ fingerprintId, title, entry, twins: groups.get(fingerprintId)?.count ?? 1 }];
+    });
+    return results.length === 0 ? null : results;
+  })();
   /** What the model said of a fingerprint, once it has answered (an analysis, or its text when it did not follow the schema). */
   const analysisOf = (fingerprintId: number): AnalysisOutcome | null => {
     const entry = analyses.get(fingerprintId);
@@ -227,7 +238,6 @@ export function ErrorBrowser({ records, readText, readNeighbours, limitReached, 
         progress={progress}
         onSend={() => {
           if (provider !== null) {
-            showFirstAnswer.current = true;
             send([...chosenForSending], provider, masking);
           }
         }}
@@ -246,6 +256,13 @@ export function ErrorBrowser({ records, readText, readNeighbours, limitReached, 
       >
         {sendSettings}
       </SendPanel>
+      <AnalysisDialog
+        progress={progress}
+        who={provider === null ? '' : `${provider.model} (${PROVIDER_NAMES[provider.provider]})`}
+        onCancel={cancel}
+        results={dialogResults}
+        onClose={dismiss}
+      />
     </div>
   );
 }

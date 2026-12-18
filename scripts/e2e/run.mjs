@@ -652,7 +652,13 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le bouton dit où part le texte et avec quel modèle', await evaluate(hasText('part vers Anthropic (api.anthropic.com), modèle claude-haiku-5-5')));
   check('« Envoyer à l’IA » est actif : une erreur est choisie et la clé est là', (await isDisabled('Envoyer à l’IA')) === false);
   await click('Envoyer à l’IA');
-  await waitFor(`!!document.querySelector('.analysis')`, 'l’analyse dans le détail');
+  // The answer comes in a dialog at the centre of the screen, which greys the page behind it.
+  await waitFor(`!!document.querySelector('dialog[open] .analysis')`, 'l’analyse dans la fenêtre au centre de l’écran');
+  const dialogState = await evaluate(`(() => { const dialog = document.querySelector('dialog[open]'); const r = dialog.getBoundingClientRect(); return { title: dialog.querySelector('h2').textContent, focus: document.activeElement === dialog.querySelector('h2'), centreX: Math.round(r.left + r.width / 2), centreY: Math.round(r.top + r.height / 2), width: innerWidth, height: innerHeight, inside: r.top >= 0 && r.bottom <= innerHeight, backdrop: getComputedStyle(dialog, '::backdrop').backgroundColor, modal: dialog.matches(':modal') }; })()`);
+  check('le résultat s’affiche dans une fenêtre modale, avec son titre pour premier arrêt du focus', dialogState.modal && dialogState.title === 'Résultat de l’analyse de l’IA' && dialogState.focus, JSON.stringify(dialogState));
+  check('la fenêtre est au centre de l’écran et tient dedans', Math.abs(dialogState.centreX - dialogState.width / 2) <= 2 && Math.abs(dialogState.centreY - dialogState.height / 2) <= 2 && dialogState.inside, JSON.stringify(dialogState));
+  check('la page derrière est grisée', dialogState.backdrop !== 'rgba(0, 0, 0, 0)' && dialogState.backdrop !== 'transparent', dialogState.backdrop);
+  check('l’analyse de la fenêtre est le texte du modèle, sans balisage interprété', (await text('dialog[open] .analysis')).includes(hostileSummary) && !(await evaluate(`!!document.querySelector('dialog[open] img, dialog[open] a, dialog[open] script')`)));
   const sentOnce = analysisRequests();
   check('un seul envoi a eu lieu pour l’erreur choisie', sentOnce.length === 1, String(sentOnce.length));
   const sentBody = JSON.parse(sentOnce[0]?.body ?? '{}');
@@ -664,11 +670,17 @@ async function run(cdp, appUrl, dataDir, profileDir) {
   check('le texte envoyé est celui que l’aperçu montrait', plain(userMessage).includes(sent), plain(userMessage).slice(0, 80));
   const analysisHeaders = Object.fromEntries(Object.entries(sentOnce[0]?.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
   check('l’envoi porte la clé, ni cookie ni référent', analysisHeaders['x-api-key'] === apiKey && analysisHeaders['cookie'] === undefined && analysisHeaders['referer'] === undefined);
+  await click('Fermer');
+  check('« Fermer » ferme la fenêtre et rend la page', !(await evaluate(`!!document.querySelector('dialog[open]')`)));
   check('l’analyse est affichée dans le détail, en texte : le balisage du modèle n’est pas interprété', (await text('.analysis')).includes(hostileSummary) && !(await evaluate(`!!document.querySelector('.analysis img, .analysis a, .analysis script')`)));
   check('l’analyse dit qui l’a faite et la gravité', (await text('.analysis')).includes('claude-haiku-5-5 (Anthropic)') && (await text('.analysis')).includes('Gravité : moyenne'));
   check('l’erreur analysée porte le statut « Analysé » dans la liste', (await text('[role=option]')).includes('Analysé'));
   await click('Envoyer à l’IA');
-  await waitFor(`(() => { const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent.includes('Envoyer à l’IA')); return !!button && !button.disabled; })()`, 'la fin du second envoi');
+  await waitFor(`!!document.querySelector('dialog[open] .analysis')`, 'la fin du second envoi');
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await waitFor(`!document.querySelector('dialog[open]')`, 'la fermeture de la fenêtre par Échap');
+  check('Échap ferme la fenêtre du résultat', true);
   const nonces = analysisRequests().map((request) => /<log_data_([0-9a-f]{32})>/.exec(JSON.parse(request.body).messages[0].content)?.[1]);
   check('un second envoi tire un autre délimiteur', nonces.length === 2 && nonces[0] !== nonces[1], nonces.join(' / '));
   check('la clé reste absente de l’écran après l’analyse', !(await evaluate(hasText(apiKey))));
