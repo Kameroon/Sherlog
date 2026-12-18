@@ -7,7 +7,7 @@ import type { EntryPosition, EntryText } from '../src/sources/readEntryText';
 import { ErrorBrowser } from '../src/ui/ErrorBrowser';
 import { anthropicEvent, eventStream, fakeFetch, jsonAnswer, textDelta } from './helpers/fakeFetch';
 import type { RecordedRequest } from './helpers/fakeFetch';
-import { entryOf, noLines, record, select } from './helpers/errorBrowser';
+import { closeResults, entryOf, noLines, record, select } from './helpers/errorBrowser';
 
 const analysisOf = (summary: string) => ({
   summary,
@@ -72,6 +72,7 @@ const analyse = async (row = 0, summary = FIRST_SUMMARY): Promise<void> => {
   select(row);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
   fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
+  await closeResults();
   await screen.findByText(summary);
 };
 const chat = () => screen.getByRole('region', { name: 'Discuter de cette erreur' });
@@ -164,6 +165,7 @@ describe('ErrorBrowser chat is opened by the analysis of the model', () => {
     // Act
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
     fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    await closeResults();
     await screen.findByText(/Format non structuré/);
 
     // Assert
@@ -254,6 +256,7 @@ describe('ErrorBrowser chat first question', () => {
     select(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Faire expliquer cette erreur par l’IA' }));
     fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    await closeResults();
     await screen.findByText(/Format non structuré/);
 
     // Act
@@ -408,6 +411,7 @@ describe('ErrorBrowser chat conversation', () => {
     ask('Pourquoi ?');
     await within(thread()).findByText('Le délai est trop court.');
     fireEvent.click(within(sendBar()).getByRole('button', { name: 'Envoyer à l’IA' }));
+    await closeResults();
     await screen.findByText('Autre résumé.');
 
     // Act

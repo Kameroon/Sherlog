@@ -8,7 +8,7 @@ import type { EntryPosition, EntryText } from '../src/sources/readEntryText';
 import { ErrorBrowser } from '../src/ui/ErrorBrowser';
 import { anthropicEvent, eventStream, fakeFetch, jsonAnswer, textDelta } from './helpers/fakeFetch';
 import type { RecordedRequest } from './helpers/fakeFetch';
-import { entryOf, noLines, record, rows, select } from './helpers/errorBrowser';
+import { closeResults, entryOf, noLines, record, rows, select } from './helpers/errorBrowser';
 
 const analysis = {
   summary: 'Le paiement échoue.',
@@ -168,7 +168,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Assert
     expect(requests).toHaveLength(1);
@@ -186,7 +186,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Assert
     const body = JSON.stringify(requests[0]?.body);
@@ -205,7 +205,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Assert
     const body = JSON.stringify(requests[0]?.body);
@@ -266,7 +266,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Assert
     expect(requests[0]?.url).toBe('https://api.anthropic.com/v1/messages');
@@ -281,9 +281,10 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
+    await closeResults();
 
     // Assert
-    expect(await screen.findByText('Le paiement échoue.')).toBeInTheDocument();
+    expect(screen.getByText('Le paiement échoue.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Analyse de l’IA' })).toHaveTextContent('Gravité : élevée');
     expect(rows()[0]).toHaveTextContent('Analysé');
     expect(screen.getByRole('combobox', { name: 'Statut de cette erreur' })).toHaveValue('analysed');
@@ -317,32 +318,130 @@ describe('ErrorBrowser sending to the model', () => {
     expect(within(bar()).getByRole('status')).toHaveTextContent('Analyse 2 sur 2…');
   });
 
-  it('should take the user to the analysis when the first answer comes, without another click', async () => {
+  it('should grey the whole page with a loader that says how far the run is, as soon as the user clicks', () => {
     // Arrange
-    show([record(0, 0), record(1, 1)]);
+    show([record(0, 0), record(1, 1)], { answer: () => new Promise<Response>(() => undefined) });
     chooseRows(0, 1);
-    expect(screen.getByRole('heading', { name: 'Détail de l’erreur 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Act
     send();
 
     // Assert
-    const region = await screen.findByRole('region', { name: 'Analyse de l’IA' });
-    expect(screen.getByRole('heading', { name: 'Détail de l’erreur 1' })).toBeInTheDocument();
-    expect(region).toHaveFocus();
+    const dialog = screen.getByRole('dialog', { name: 'Analyse en cours…' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Erreur 1 sur 2 · claude-haiku-5-5 (Anthropic)');
+    expect(within(dialog).getByRole('progressbar', { name: 'Progression de l’analyse par l’IA' })).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('open');
   });
 
-  it('should not take the user from one answer to the next while the others come', async () => {
+  it('should show every answer of the run in a dialog at the centre of the screen as soon as the run ends, without another click', async () => {
     // Arrange
     show([record(0, 0), record(1, 1)]);
     chooseRows(0, 1);
 
     // Act
     send();
-    await within(bar()).findByText('Analyse terminée : 2 sur 2.');
 
     // Assert
-    expect(screen.getByRole('heading', { name: 'Détail de l’erreur 1' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+    expect(within(dialog).getAllByRole('region', { name: 'Analyse de l’IA' })).toHaveLength(2);
+    expect(within(dialog).getByRole('region', { name: /^Erreur 1 ·/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('region', { name: /^Erreur 2 ·/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Résultat de l’analyse de l’IA' })).toHaveFocus();
+  });
+
+  it('should replace the loader with the answers in the same dialog', async () => {
+    // Arrange
+    show([record(0, 0)]);
+    chooseRows(0);
+
+    // Act
+    send();
+    await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+
+    // Assert
+    expect(screen.queryByRole('dialog', { name: 'Analyse en cours…' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('should close the answers with the button, and with Escape', async () => {
+    // Arrange
+    show([record(0, 0)]);
+    chooseRows(0);
+    send();
+    const dialog = await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+
+    // Act
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    send();
+    await closeResults();
+  });
+
+  it('should show why the analysis failed in the dialog, where the user is looking', async () => {
+    // Arrange
+    show([record(0, 0)], { answer: () => jsonAnswer({ error: { message: 'x' } }, 529) });
+    chooseRows(0);
+
+    // Act
+    send();
+
+    // Assert
+    const dialog = await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Anthropic ne peut pas répondre pour le moment.');
+  });
+
+  it('should not close the loader with Escape: the run goes on, and the button cancels it', async () => {
+    // Arrange
+    const { requests } = show([record(0, 0)], { answer: () => new Promise<Response>(() => undefined) });
+    chooseRows(0);
+    send();
+    const dialog = screen.getByRole('dialog', { name: 'Analyse en cours…' });
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
+
+    // Act
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Analyse en cours…' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('should show no answers when the user cancels from the loader', async () => {
+    // Arrange
+    show([record(0, 0)], { answer: () => new Promise<Response>(() => undefined) });
+    chooseRows(0);
+    send();
+
+    // Act
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Analyse en cours…' })).getByRole('button', { name: 'Annuler' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // Assert
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it('should leave the error that was selected as it was when the answers are closed', async () => {
+    // Arrange
+    show([record(0, 0), record(1, 1)]);
+    chooseRows(0, 1);
+
+    // Act
+    send();
+    await closeResults();
+
+    // Assert
+    expect(screen.getByRole('heading', { name: 'Détail de l’erreur 2' })).toBeInTheDocument();
   });
 
   it('should offer to go to the analysis of another error from the sending panel', async () => {
@@ -350,6 +449,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 1)]);
     chooseRows(0, 1);
     send();
+    await closeResults();
     await within(bar()).findByText('Analyse terminée : 2 sur 2.');
 
     // Act
@@ -381,6 +481,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 1)]);
     chooseRows(0);
     send();
+    await closeResults();
     await within(bar()).findByText('Analyse terminée : 1 sur 1.');
 
     // Act
@@ -396,7 +497,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 1)]);
     chooseRows(0);
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Act
     fireEvent.change(screen.getByRole('combobox', { name: 'Statut' }), { target: { value: 'analysed' } });
@@ -415,7 +516,7 @@ describe('ErrorBrowser sending to the model', () => {
 
     // Act
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Assert
     expect(screen.getByRole('combobox', { name: 'Statut de cette erreur' })).toHaveValue('resolved');
@@ -426,7 +527,7 @@ describe('ErrorBrowser sending to the model', () => {
     show([record(0, 0), record(1, 0), record(2, 1)]);
     chooseRows(0);
     send();
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
 
     // Act
     select(1);
@@ -472,7 +573,7 @@ describe('ErrorBrowser sending to the model', () => {
     expect(await within(bar()).findByRole('status')).toHaveTextContent(/Analyse 1 sur 1/);
     expect(sendButton()).toBeDisabled();
     release(goodAnswer());
-    await screen.findByText('Le paiement échoue.');
+    await closeResults();
     expect(requests).toHaveLength(1);
   });
 
@@ -526,15 +627,14 @@ describe('ErrorBrowser sending to the model', () => {
     const { requests } = show([record(0, 0)], { answer: () => (calls++ === 0 ? jsonAnswer({ error: { message: 'x' } }, 529) : goodAnswer()) });
     chooseRows(0);
     send();
-    await waitFor(() => {
-      expect(sendButton()).toBeEnabled();
-    });
+    await closeResults();
 
     // Act
     send();
+    await closeResults();
 
     // Assert
-    expect(await screen.findByText('Le paiement échoue.')).toBeInTheDocument();
+    expect(screen.getByText('Le paiement échoue.')).toBeInTheDocument();
     expect(requests).toHaveLength(2);
   });
 
@@ -547,8 +647,9 @@ describe('ErrorBrowser sending to the model', () => {
     send();
 
     // Assert
-    expect(await screen.findByText(/Format non structuré/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Réponse non structurée du modèle')).toHaveTextContent('Je ne sais pas.');
+    const dialog = await screen.findByRole('dialog', { name: 'Résultat de l’analyse de l’IA' });
+    expect(within(dialog).getByText(/Format non structuré/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Réponse non structurée du modèle')).toHaveTextContent('Je ne sais pas.');
   });
 
   it('should cancel the request and leave the error as it was when the user cancels', async () => {

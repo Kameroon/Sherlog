@@ -19,7 +19,7 @@ Un premier essai réel avec une clé Anthropic a montré un défaut de parcours,
   - un bouton « Voir l'analyse » par erreur analysée, pour aller à une autre ;
   - un message d'état « Analyse terminée : N sur M » quand plus aucun envoi n'est en cours ;
   - près du bouton, quand aucune erreur n'est choisie, une consigne qui dit où cocher.
-- **Défilement automatique : décision révisée le 2026-11-25.** Une première version n'offrait que le bouton, par crainte de désorienter l'utilisateur quand plusieurs erreurs sont envoyées. À l'essai, l'auteur ne voyait toujours pas le résultat : le défilement vers la première réponse est donc ajouté, limité à une fois par clic pour ne pas désorienter.
+- **Défilement automatique : décision révisée le 2026-11-25.** Une première version n'offrait que le bouton, par crainte de désorienter l'utilisateur quand plusieurs erreurs sont envoyées. À l'essai, l'auteur ne voyait toujours pas le résultat : le défilement vers la première réponse est donc ajouté, limité à une fois par clic pour ne pas désorienter. **Remplacé le 2026-12-18** (ADR-027, livraison 7) : le défilement ne suffisait pas non plus, une fenêtre modale au centre de l'écran montre le chargement puis les réponses.
 
 - **Mise en avant du choix et blocs repliables (2026-11-26).** À l'essai en production, la case « Faire expliquer cette erreur par l'IA » passait inaperçue et la page est longue :
   - la case est dans un encadré à bordure d'accent, plus grande, et une fois cochée une phrase dit où est l'étape suivante (le panneau « Envoi à l'IA », bouton « Envoyer à l'IA ») ;
